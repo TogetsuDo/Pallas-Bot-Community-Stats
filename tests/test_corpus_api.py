@@ -1,3 +1,4 @@
+import time
 import uuid
 
 import pytest
@@ -5,6 +6,17 @@ from fastapi.testclient import TestClient
 
 from pallas_community_stats.app import create_app
 from pallas_community_stats.config import Settings
+from pallas_community_stats.hot_snapshot import (
+    HOT_SNAPSHOT_FILENAME,
+    build_hot_snapshot_from_database,
+    write_hot_snapshot,
+)
+
+
+def publish_hot_snapshot(client: TestClient) -> None:
+    db_path = client.app.state.corpus_store._db_path
+    snapshot = build_hot_snapshot_from_database(db_path, as_of_unix=int(time.time()))
+    write_hot_snapshot(db_path.parent / HOT_SNAPSHOT_FILENAME, snapshot)
 
 
 @pytest.fixture
@@ -81,6 +93,7 @@ def test_corpus_hot_keywords_by_period(corpus_client: TestClient, monkeypatch) -
             headers=headers,
         )
 
+    publish_hot_snapshot(corpus_client)
     hot = corpus_client.get("/v1/corpus/hot", params={"mode": "recent", "period": "day", "limit": 10})
     assert hot.status_code == 200
     body = hot.json()
@@ -119,6 +132,7 @@ def test_corpus_hot_strips_cq_message(corpus_client: TestClient) -> None:
         },
         headers=headers,
     )
+    publish_hot_snapshot(corpus_client)
     hot = corpus_client.get("/v1/corpus/hot", params={"mode": "recent", "period": "month"}).json()
     row = next(item for item in hot["items"] if item["keywords"] == "早安")
     assert row["answers"][0]["message"] == "早啊呀"
@@ -159,6 +173,7 @@ def test_corpus_hot_skips_cq_only_keywords(corpus_client: TestClient, monkeypatc
         },
         headers=headers,
     )
+    publish_hot_snapshot(corpus_client)
     hot = corpus_client.get("/v1/corpus/hot", params={"mode": "recent", "period": "month"}).json()
     keywords = [item["keywords"] for item in hot["items"]]
     assert "可见词" in keywords

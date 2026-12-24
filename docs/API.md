@@ -388,11 +388,13 @@
 
 公开只读：聚合共享池最热触发词及代表回复。无需鉴权；`CORPUS_ENABLED=false` 时路由不可用。
 
+> `mode=pool` / `mode=recent` 从离线快照读取，不查询线上语料库。仅在所有可能写入数据库的服务、任务和脚本都已停止后，对原 SQLite 文件运行 `uv run python scripts/build_corpus_hot_snapshot.py --db /offline/stats.db --as-of-unix <数据库状态对应的真实Unix时间> --output /deploy/data/corpus_hot_rankings.json`。输入以 SQLite `mode=ro` 直接读取，不自动创建数据库副本，也不修改数据库；输出 JSON 原子替换。`--as-of-unix` 必须对应数据库内容的实际时间（建议记录所有写进程停止且最后一次写入完成后的 Unix 秒），不是生成命令的运行时间，不要估算。并发写入时无法保证该时间与读取内容相符，且读取可能失败；若数据库处于 WAL 模式，保留并确保原位置的 `-wal` / `-shm` 等关联文件可读，不要单独移动或删除。将产物放到服务 `DB_PATH` 同目录，文件名固定为 `corpus_hot_rankings.json`。结果不会自动刷新或过期。文件缺失或校验失败时相关模式返回 `503`（`Retry-After: 300`、`Cache-Control: no-store`），`mode=fleet` 不受影响。刷新需在再次停止所有写进程后重新生成；生成失败不会覆盖现有文件。
+
 **Query：**
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `mode` | `pool` | `pool`：全量高频池；`recent`：按 `period` 窗口；`fleet`：近 24h 各站上报叠加（无代表回复） |
+| `mode` | `fleet` | `fleet`：近 24h 各站上报叠加（无代表回复）；`pool`：group 0 全量当前计数；`recent`：时间窗口内当前计数 |
 | `period` | `day` | `mode=recent` 时生效：`day` / `week` / `month` |
 | `limit` | `40` | 5–80 |
 
@@ -422,6 +424,8 @@
 | `window_sec` | `pool` 时为 `0`；`recent` 时为对应窗口秒数 |
 | `score` | 统计范围内该触发词关联回复的 `count` 合计 |
 | `answers` | 热度最高的若干代表回复（默认最多 3 条） |
+
+`pool` 的 `score` 是每个触发词 group 0 回复 `count` 之和；`recent` 仅纳入 `answer.time >= as_of - period` 的回复记录。离线查询保留原有 SQL 排名和代表回复选择规则；每种排名最多保存 320 个候选、每个候选最多 3 条代表回复，快照上限为 4 MiB。API 响应的 `as_of` 对应操作员提供的数据库状态时间，而非请求时刻。
 
 `mode=fleet` 时 `answers` 为空数组，仅展示各部署近 24h 上报的热词叠加分；代表回复请结合 `mode=pool` 查看。
 

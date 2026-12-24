@@ -31,6 +31,12 @@ from pallas_community_stats.gallery_admin_routes import build_gallery_admin_rout
 from pallas_community_stats.gallery_censor import build_baidu_censor
 from pallas_community_stats.gallery_routes import build_gallery_router
 from pallas_community_stats.gallery_store import GalleryStore
+from pallas_community_stats.hot_snapshot import (
+    HOT_SNAPSHOT_FILENAME,
+    HotSnapshotError,
+    read_hot_snapshot,
+    select_hot_snapshot_items,
+)
 from pallas_community_stats.hub_routes import register_hub_routes
 from pallas_community_stats.models import (
     BubbleBotPublic,
@@ -88,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
     store = StatsStore(cfg.db_path)
     corpus_store = CorpusStore(cfg.db_path)
+    corpus_hot_snapshot_path = cfg.db_path.parent / HOT_SNAPSHOT_FILENAME
     roster_store = RosterStore(cfg.db_path)
     gallery_store = GalleryStore(cfg.db_path, media_root=cfg.gallery_media_dir)
     gallery_censor = build_baidu_censor(cfg)
@@ -320,20 +327,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             period: HotCorpusPeriod = Query(default="day"),
             limit: int = Query(default=40, ge=5, le=80),
             settings: Settings = Depends(_app_settings),
-        ) -> CorpusHotResponse:
-            if mode == "pool":
-                window_sec = 0
-            elif mode == "fleet":
-                window_sec = 86400
+        ) -> CorpusHotResponse | JSONResponse:
+            window_sec = 0 if mode == "pool" else 86400 if mode == "fleet" else int(HOT_CORPUS_PERIOD_SEC[period])
+            if mode == "fleet":
+                rows = corpus_store.aggregate_hot_keywords(mode=mode, period=period, limit=limit)
+                as_of = monitor_as_of()
             else:
-                window_sec = int(HOT_CORPUS_PERIOD_SEC.get(period, 86400))
-            rows = corpus_store.aggregate_hot_keywords(mode=mode, period=period, limit=limit)
-            response.headers["Cache-Control"] = "public, max-age=120"
+                try:
+                    snapshot = await asyncio.to_thread(read_hot_snapshot, corpus_hot_snapshot_path)
+                except HotSnapshotError as exc:
+                    return JSONResponse(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        content={"detail": f"corpus hot mode '{mode}' is unavailable: {exc}"},
+                        headers={"Retry-After": "300", "Cache-Control": "no-store"},
+                    )
+                rows = select_hot_snapshot_items(snapshot, mode=mode, period=period, limit=limit)
+                as_of = (
+                    datetime.fromtimestamp(int(snapshot["as_of_unix"]), UTC)
+                    .replace(microsecond=0)
+                    .isoformat()
+                    .replace("+00:00", "Z")
+                )
+                response.headers["Cache-Control"] = "public, max-age=120"
+            if mode == "fleet":
+                response.headers["Cache-Control"] = "public, max-age=120"
             return CorpusHotResponse(
                 mode=mode,
                 period=period,
                 window_sec=window_sec,
-                as_of=monitor_as_of(),
+                as_of=as_of,
                 items=[
                     HotCorpusItem(
                         keywords=str(row["keywords"]),
