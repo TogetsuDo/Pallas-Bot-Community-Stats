@@ -1,228 +1,201 @@
-<p align="center">
-  <img src="./assets/brand-avatar.png" width="220" height="220" alt="Pallas Community Stats">
-</p>
+<div align="center">
+  <img alt="Pallas Community Stats" src="assets/brand-avatar.png" width="220" height="220" />
+  <h1>Pallas Community Stats</h1>
 
-<h1 align="center">Pallas Community Stats</h1>
+  <p>
+    <b>让散落在不同地方的牛牛，也能聚在一起。</b><br>
+    Pallas-Bot 的公开生态状态中心，提供在线统计、牛牛名册、共享语料与跨部署联邦控制面。
+  </p>
 
-<p align="center">Pallas-Bot <b>opt-in</b> 社区统计、<b>共享语料</b>与<b>社区投稿墙</b>中心：接收各部署自愿上报的心跳，提供公开聚合 API、Bot 外接语料库（<code>/v1/corpus/*</code>）与投稿 API（<code>/v1/gallery/*</code>）。</p>
+[![CI & Docker](https://github.com/TogetsuDo/Pallas-Bot-Community-Stats/actions/workflows/docker-image.yml/badge.svg)](https://github.com/TogetsuDo/Pallas-Bot-Community-Stats/actions/workflows/docker-image.yml)
+[![Docker Image](https://img.shields.io/docker/v/togetsudo/pallas-community-stats?label=Docker&sort=date)](https://hub.docker.com/r/togetsudo/pallas-community-stats)
+[![license](https://img.shields.io/badge/license-MIT-FE7D37)](./LICENSE)
+[![python](https://img.shields.io/badge/Python-3.12-blue)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-API-009688)](https://fastapi.tiangolo.com/)
 
-- Bot 侧：core 插件 `pb_stats`（业务 `pallas/product/community_stats/`）+ `[corpus]` auto enroll（见 [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot)）
-- HTTP 约定：[docs/API.md](docs/API.md) · 客户端集成：[docs/client-integration.md](docs/client-integration.md) · 主站：[docs/community-hub.md](docs/community-hub.md)
+[社区主站](https://stats.pallasbot.top/) · [快速部署](#快速部署) · [API 契约](docs/API.md) · [联邦协议](docs/federation.md) · [Bot 集成](docs/client-integration.md) · [反馈问题](https://github.com/TogetsuDo/Pallas-Bot-Community-Stats/issues)
 
-## 官方公共实例
+</div>
 
-**`https://stats.pallasbot.top`** 为社区推荐的生产入口。
+## 🐮 社区中心是什么？
 
-| 用途 | URL |
+这是独立的社区服务，不是另一套牛牛，也不是群消息的中转站。
+
+| 能力 | 说明 |
 | --- | --- |
-| **社区主站** | `GET /`（概览 + 气泡墙 + 投稿墙，见 [docs/community-hub.md](docs/community-hub.md)） |
-| 公开统计 | `GET /v1/stats` |
-| 监控聚合 | `GET /v1/monitor/overview` |
-| 气泡名册 | `GET /v1/roster/bubble` |
-| 社区投稿 | `GET` / `POST` / `DELETE` `/v1/gallery/posts`；运维 `/admin` + `/v1/gallery/admin/*`；可选百度机审 |
-| 心跳 | `POST /v1/heartbeat` |
-| 健康检查 | `GET /health` |
-| 语料 enroll | `POST /v1/corpus/enroll` |
-| 语料读取 | `GET /v1/corpus/context` |
-| 联邦 bootstrap | `GET /v1/bootstrap`（Bot 鉴权拉取池 ID + 协调 Redis） |
-| Phase 2 入池说明 | `GET /v1/federation/onboarding`（控制台展示步骤与入池密钥） |
+| **在线统计** | 接收各部署心跳，公开聚合在线规模、版本分布和可选牛牛名册。 |
+| **共享语料** | 提供社区接话库的登记、查询和贡献接口，由 Bot 侧独立选择是否接入。 |
+| **跨部署协同** | 下发联邦池配置，提供入池说明和聚合监控；牛牛之间通过协调 Redis 互认与去重。 |
 
-各 Bot 默认 opt-in 上报与 auto enroll，**语料与心跳无需向用户分发 token**。公共实例约定：`heartbeat_token` 留空 + IP/部署限流；详见下文「共用中心运维」。
+## 🌐 官方公共实例
 
-**联邦 Phase 2**（跨 deployment ingress 去重）：Bot **直连**协调 Redis，中心仅通过 bootstrap 下发 `federate_id` 与 `coord.redis_url`，不经 HTTP 转发群消息。入池密钥为 `INSTANCE_SECRET`（与 bootstrap Bearer 相同），可由控制台「统计与语料」页拉取 `/v1/federation/onboarding` 展示；协调 Redis 公网部署见 [deploy/coord-redis.pallas.top.md](deploy/coord-redis.pallas.top.md)。
+推荐直接使用 [stats.pallasbot.top](https://stats.pallasbot.top/)；普通 Bot 用户不需要另行部署本仓库。
 
----
+Bot 控制台的 **插件 → 在线统计** 可调整统计和名册公开范围；**数据 → 统计与语料** 可查看全网信息、共享语料和多机协同。统计、共享语料和联邦控制面分别配置。
 
-## 生产部署（Docker Compose）
+| 入口 | 用途 |
+| --- | --- |
+| [社区主站](https://stats.pallasbot.top/) | 全网概览、牛牛名册、语料与联邦状态 |
+| `GET /health` | HTTP 服务健康检查 |
+| `POST /v1/heartbeat` | 部署心跳 |
+| `GET /v1/monitor/overview` | 聚合统计、语料与联邦概况 |
+| `GET /v1/roster/bubble` | 公开名册 |
+| `/v1/corpus/*` | 社区共享语料 |
+| `GET /v1/bootstrap` | 按入池配置下发联邦池与协调 Redis |
+| `GET /v1/federation/onboarding` | 入池说明与公开的池概况 |
 
-预构建镜像（`main` 推送后自动发布）：
+旧金句投稿已停止公开展示，投稿接口默认关闭，历史记录和图片不删除。完整接口、请求和响应示例见 [API 契约](docs/API.md)。
 
-**[togetsudo/pallas-community-stats:latest](https://hub.docker.com/r/togetsudo/pallas-community-stats)**
+## 🔗 联邦如何工作？
 
-### 1. 准备目录与配置
+```mermaid
+flowchart LR
+    A["部署 A · Pallas-Bot"] -->|"HTTPS 心跳 / bootstrap"| S["社区中心 · 本仓库"]
+    B["部署 B · Pallas-Bot"] -->|"HTTPS 心跳 / bootstrap"| S
+    A <-->|"名册、能力、claim"| R["协调 Redis"]
+    B <-->|"名册、能力、claim"| R
+    S -->|"聚合监控"| R
+    W["社区主站 / 控制台"] -->|"HTTP API"| S
+```
+
+社区中心提供 HTTP 控制面；Bot 自己进行群归属、能力与权限筛选、账号互认以及原子消息抢占。中心不代理群消息，也不代替各部署的媒体或模型服务。
+
+同池部署必须使用相同的池 ID、协调 Redis 和 key 前缀。普通命令通常由一套部署处理；诊断命令可按部署分别响应，具体规则取决于 Bot 版本。新版媒体健康归属也是 Bot 侧协议能力，而不是由中心转发唱歌请求。
+
+详细的 HTTP v1、Redis 名册、消息抢占、版本兼容和安全边界见 [联邦协议与运维](docs/federation.md)。
+
+<a id="快速部署"></a>
+
+## 🚀 快速部署
+
+生产建议使用 Docker Compose，Python 源码运行适合开发调试。
+
+### 1. 准备配置
 
 ```bash
 git clone https://github.com/TogetsuDo/Pallas-Bot-Community-Stats.git
 cd Pallas-Bot-Community-Stats
-
 mkdir -p data config
 cp config/stats.example.toml config/stats.toml
 ```
 
-编辑 `config/stats.toml`（**勿提交**）。可从示例复制后重点确认 `[bootstrap]` 与 `[env]`：
+编辑 `config/stats.toml`。公开统计中心可以将心跳 token 留空并启用限流；私有中心应设置自己的 Bearer。**不要提交生产配置、密钥或数据。**
 
 ```toml
 [bootstrap]
 host = "0.0.0.0"
 port = 8099
 db_path = "data/stats.db"
-heartbeat_token = ""   # 公共实例留空；私有实例再设 Bearer
 
 [env]
 CORPUS_ENABLED = "true"
-CORPUS_PUBLIC_API_BASE = "https://stats.pallasbot.top/v1/corpus"
-CORPUS_DEFAULT_CONTRIBUTE = "true"
-
-# 联邦 bootstrap（Phase 2 ingress 去重；Bot 控制台可展示入池说明）
-# BOOTSTRAP_ENABLED = "true"
-# INSTANCE_SECRET = "change-me"
-# FEDERATE_ID = "public-pool"
-# FEDERATE_COORD_REDIS_URL = "redis://:<password>@coord.pallasbot.top:6380/2"
-# FEDERATION_ONBOARDING_PUBLISH_SECRET = "true"
+CORPUS_PUBLIC_API_BASE = "https://stats.example.com/v1/corpus"
 ```
 
-### 2. 启动
+### 2. 启动与更新
 
 ```bash
 docker compose pull
 docker compose up -d
-curl -s http://127.0.0.1:8099/health
+curl --fail http://127.0.0.1:8099/health
 ```
 
-默认 **仅监听 `127.0.0.1:8099`**，数据持久化在 `./data/stats.db`。升级：
+默认镜像为 [togetsudo/pallas-community-stats](https://hub.docker.com/r/togetsudo/pallas-community-stats)，容器只映射宿主机 `127.0.0.1:8099`。SQLite 和历史投稿图片保存在 `./data/`；备份应覆盖整个数据目录。
+
+升级时先备份，再执行：
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-指定版本（workflow 同时推送 `sha-<commit>` 标签）：
+生产可在 Compose 的 `.env` 中设置 `IMAGE_TAG=sha-<完整提交 SHA>` 固定镜像版本，再拉取并重建。该 `.env` 仅用于 Compose 插值，应用配置仍由 `config/stats.toml` 管理。
 
-```bash
-IMAGE_TAG=sha-28a6ab6 docker compose pull && docker compose up -d
-```
+### 3. HTTPS 与反向代理
 
-### 3. HTTPS 反向代理
+使用 Nginx 或 Caddy 将 HTTPS 反代到本机 8099，参考 [独立子域模板](deploy/nginx-stats.pallasbot.top.conf)。先准备有效证书再启用 HTTPS 配置。
 
-公网请用 Nginx/Caddy 反代到 `127.0.0.1:8099`。
+如果只对外暴露部分 API，可参考 [路径白名单模板](deploy/nginx-pallas-community-stats-locations.conf)。反向代理须覆盖实际使用的路由，应由可信边缘覆盖客户端转发地址。应用只信任 `STATS_TRUSTED_PROXY_CIDRS` 内的反代，bootstrap/onboarding 响应禁止共享缓存。
 
-**推荐（独立子域，一条 `location /` 覆盖全部 API）**：[deploy/nginx-stats.pallasbot.top.conf](deploy/nginx-stats.pallasbot.top.conf)
+### 4. 可选服务
 
-```bash
-sudo cp deploy/nginx-stats.pallasbot.top.conf /etc/nginx/sites-available/stats.pallasbot.top
-sudo ln -sf /etc/nginx/sites-available/stats.pallasbot.top /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d stats.pallasbot.top
-```
-
-备案过渡期若只能挂在已有域名下，用片段 [deploy/nginx-pallas-community-stats-locations.conf](deploy/nginx-pallas-community-stats-locations.conf)（白名单路径；**新增中心 API 时须同步补 location**，主站 `stats.pallasbot.top` 为 `location /` 全量反代无需逐条加）。
-
-### 4. 多实例 + Redis 限流（可选）
-
-公开写入且水平扩展时，在 `stats.toml` 增加：
-
-```toml
-[env]
-REDIS_URL = "redis://redis:6379/1"
-STATS_REDIS_RATE_LIMIT_ENABLED = "auto"
-```
-
-```bash
-docker compose --profile redis up -d
-```
-
-（Compose 内 `redis` 服务与 stats 同网；若用宿主机 Redis，URL 改为 `redis://127.0.0.1:6379/1` 并自行保证 stats 容器可达。）
-
-### 5. 联邦协调 Redis（Phase 2，可选）
-
-跨 deployment **ingress 去重**需要各 Bot 可达的协调 Redis（与语料/限流 Redis 可同实例、不同 DB）。公网子域、端口与安全组见 [deploy/coord-redis.pallas.top.md](deploy/coord-redis.pallas.top.md)。
-
-中心 `stats.toml` 启用 bootstrap 后，Bot 用 `INSTANCE_SECRET` 调 `GET /v1/bootstrap` 自动落盘；运维也可在 Bot 控制台「统计与语料」查看 `GET /v1/federation/onboarding`（公开说明 + 可选下发入池密钥）。
-
-| 环境变量 | 说明 |
+| 场景 | 配置 |
 | --- | --- |
-| `BOOTSTRAP_ENABLED` | 开启 bootstrap |
-| `INSTANCE_SECRET` | 入池密钥（bootstrap Bearer；勿与 `heartbeat_token` 混用） |
-| `FEDERATE_ID` | 联邦池 ID |
-| `FEDERATE_COORD_REDIS_URL` | Bot 直连的协调 Redis（含密码，由 bootstrap 下发） |
-| `FEDERATION_ONBOARDING_ENABLED` | 入池说明 API；留空则 bootstrap 就绪时自动开放 |
-| `FEDERATION_ONBOARDING_PUBLISH_SECRET` | 默认 `true`；`false` 时 onboarding 不返回明文密钥 |
+| 分布式限流 | `docker compose --profile redis up -d`；设置 `REDIS_URL=redis://redis:6379/1` |
+| 联邦控制面 | 在 `[env]` 设置 `BOOTSTRAP_ENABLED`、`INSTANCE_SECRET`、`FEDERATE_ID`、`FEDERATE_COORD_REDIS_URL` |
+| 私有联邦池 | 显式设置 `FEDERATION_ONBOARDING_PUBLISH_SECRET=false`，单独安全分发入池凭据 |
+| 旧投稿数据 | 默认不开放 API；保留数据库和图片以便备份。私有实例显式启用旧 API 时须单独配置授权。 |
 
-示例 Compose 见 [deploy/docker-compose.coord-redis.example.yml](deploy/docker-compose.coord-redis.example.yml)。
+协调 Redis 是 Bot 的直接依赖，必须从每台 Bot 所在网络访问。**优先通过私网/VPN 或 TLS 接入专用 Redis，不要把共用凭据的明文 Redis 暴露给整个互联网。** 关闭公开入池密钥可能影响自动加入，现有公开池升级需要协调配置，不能只改一台机器。详细见 [联邦运维说明](docs/federation.md)。
 
----
-
-## 共用中心运维要点
-
-| 项 | 建议 |
-| --- | --- |
-| `heartbeat_token` | **留空**（公开写入 + 限流）；勿向全体 Bot 用户发私钥 |
-| 限流 | `heartbeat_rate_per_ip_per_min`、`heartbeat_min_interval_sec` |
-| 语料贡献 | 默认 **开**（`corpus_default_contribute = true`）；Bot auto enroll 后 mirror 学习结果 |
-| 备份 | 定期备份 `data/stats.db` |
-| 暴露面 | 反代只开 443；应用 **不要** `0.0.0.0:8099` 裸奔公网 |
-| 联邦入池 | `INSTANCE_SECRET` 仅给信任部署；`FEDERATION_ONBOARDING_PUBLISH_SECRET=false` 可关闭控制台明文展示 |
-| 协调 Redis | 公网暴露时强密码 + 安全组；Bot 直连，中心不代理消息 |
-
-私有中心：自行设置 `heartbeat_token`，Bot 端配置对应 token 即可。
-
----
-
-## Compose 文件说明
+<details>
+<summary>其他 Compose 方式</summary>
 
 | 文件 | 用途 |
 | --- | --- |
-| `docker-compose.yml` | **生产默认**：预构建镜像 + `127.0.0.1:8099` |
-| `docker-compose.dev.yml` | 本地调试，对外暴露 `${PORT}` |
-| `docker-compose.build.yml` | 从源码 `docker build`（贡献者） |
-| `docker-compose.cn.yml` | 占位说明；国内请先配 Docker Hub 镜像加速再 `pull` |
+| `docker-compose.yml` | 默认生产镜像 |
+| `docker-compose.build.yml` | 源码构建覆盖 |
+| `docker-compose.dev.yml` | 本地调试覆盖，非公网部署 |
+| `docker-compose.cn.yml` / `docker-compose.deploy.yml` | 兼容旧命令的默认配置 |
 
-本地调试示例：
+</details>
+
+## 🔒 数据与隐私
+
+- 普通心跳为部署 ID、版本与聚合计数，不上传群聊正文或群号。当前 Bot 默认开启统计，用户可在插件中关闭。
+- 公开昵称、头像和 QQ 是独立名册设置。上传名册时中心会存储 Bot QQ 以去重；隐藏 QQ 是公开接口的展示限制，不等于中心从未收到该号码。
+- 共享语料由 Bot 端另行启用，内容为匿名关键词与短句；不会因此自动开放群消息归属。
+- 金句投稿已默认关闭，历史记录和媒体文件仍属于需保护的运维数据；没有执行批量清理。
+
+本服务的现有开放社区池采用共享入池凭据。不要将该机制当作不互信租户之间的安全隔离；专用私有池应采用独立凭据和 Redis 隔离。详见 [协议与运维](docs/federation.md) 和 [API 隐私说明](docs/API.md#隐私)。
+
+## 🛠️ 开发与验收
+
+需要 Python 3.12、uv；构建社区站还需 Node.js 22 和 npm。
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-```
-
----
-
-## 开发（源码）
-
-```bash
-uv sync --group dev
+uv sync --locked --group dev --extra redis
 cp config/stats.example.toml config/stats.toml
-uv run pallas-community-stats
+uv run --no-sync pallas-community-stats
 ```
 
-社区主站前端（`web/`）：
+前端热更新：
 
 ```bash
-./scripts/build_hub.sh   # 产出 src/pallas_community_stats/hub_static/
-uv run pallas-community-stats
-# 浏览器打开 http://127.0.0.1:8099/
+cd web
+npm ci
+npm run dev
 ```
 
-本地联调前端热更新：
+生产静态资源可通过 `./scripts/build_hub.sh` 构建（输出 `src/pallas_community_stats/hub_static/`），镜像构建已包含前端编译。
 
 ```bash
-uv run pallas-community-stats
-cd web && npm install && npm run dev   # http://127.0.0.1:5199 ，/v1 代理到 8099
+uv run --no-sync ruff check src tests
+uv run --no-sync ruff format --check src tests
+uv run --no-sync pytest
+uv run --no-sync python scripts/verify_deployment_env.py
+(cd web && npm run build)
 ```
 
-```bash
-uv run ruff check src tests
-uv run pytest
-```
+主分支推送会触发 CI；镜像发布须通过同一提交的后端及前端检查和依赖审计，随后构建 amd64/arm64 镜像（`latest` 与 `sha-<完整 SHA>`）；测试请先在本地或 PR 完成。发布需要 Docker Hub 凭据，由维护者管理。
 
-详见 [CONTRIBUTING.md](CONTRIBUTING.md)、[AGENTS.md](AGENTS.md)。
+## 📚 项目文档
 
-## 预灌社区语料（可选）
+| 文档 | 内容 |
+| --- | --- |
+| [HTTP API](docs/API.md) | 请求结构、错误码、字段、权限 |
+| [Bot 集成](docs/client-integration.md) | 心跳、数据、控制台与失败策略 |
+| [联邦协议与运维](docs/federation.md) | 控制面、协调 Redis、版本兼容与安全边界 |
+| [社区主站](docs/community-hub.md) | 前端与名册数据 |
+| [贡献指南](CONTRIBUTING.md) | 开发工作流 |
+| [AGENTS.md](AGENTS.md) | 仓库协作约定 |
 
-中心刚启用时池子为空，可从某台 Bot 本地 PG **挑选一部分**上传：
+## 🤝 Pallas 生态
 
-```bash
-# 在 Pallas-Bot 仓库（feat/corpus-phase1+）
-uv run python tools/seed_community_corpus.py --dry-run
-uv run python tools/seed_community_corpus.py --limit 2000 --min-answer-count 3
-```
+| 仓库 | 职责 |
+| --- | --- |
+| [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot) | 牛牛本体、联邦客户端、共享语料 |
+| [Pallas-Bot-WebUI](https://github.com/PallasBot/Pallas-Bot-WebUI) | 网页控制台 |
+| [Pallas-Bot-AI](https://github.com/PallasBot/Pallas-Bot-AI) | AI Runtime 与媒体服务 |
+| [Pallas-Bot-Docs](https://github.com/PallasBot/Pallas-Bot-Docs) | 官方文档 |
 
-仅上传 `keywords` + 短句，`group_id=0`；默认 enroll 后 POST 到 `stats.pallasbot.top`。
-
----
-
-## CI 与发版
-
-- `main` 推送触发 [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml)，构建并推送 `togetsudo/pallas-community-stats:latest`（amd64 + arm64）。
-- 仓库 Actions secrets：`DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`（Hub 登录用）。
-
-## 相关仓库
-
-- [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot) — 牛牛本体（community_stats + corpus Phase 1）
+本项目采用 [MIT License](LICENSE)。感谢所有为牛牛社区贡献的开发者与部署者。

@@ -8,8 +8,8 @@ Pallas-Bot 实现：
 
 ## 启用方式
 
-- `config/pallas.toml` 中 `[community_stats] enabled = true`（默认 **true**）。
-- WebUI：**插件 → 在线统计（pb_stats）**（旧「通用配置 / community-stats-config」会重定向至此）。
+- Bot 当前配置键 `PALLAS_COMMUNITY_STATS_ENABLED` 默认开启；也可在 WebUI 在线统计插件页调整。
+- WebUI：**插件 → 在线统计（pb_stats）**；数据汇总在 **数据 → 统计与语料**。
 - `endpoint` 默认 `https://stats.pallasbot.top/v1/heartbeat`。
 - **`token` 默认留空**；仅当中心配置了 `HEARTBEAT_TOKEN` 时才需填写。
 
@@ -21,8 +21,7 @@ Pallas-Bot 实现：
 
 | 事件 | 行为 |
 | --- | --- |
-| hub / 单进程启动 | 约 60s 后首包 + 周期任务（默认 300s） |
-| 分片 worker | **不上报** |
+| 统一运行时启动 | 约 60s 后首包 + 周期任务（默认 300s） |
 | 配置热重载 | 重启周期任务 |
 
 ## 名册字段（摘要）
@@ -34,17 +33,15 @@ Pallas-Bot 实现：
 | `roster_show_profile` | 是否露出头像与昵称 |
 | `roster[]` | 名册条目（最多 256）；Bot 侧还可按实例开关排除单只牛 |
 
-完整契约见 [API.md](./API.md)。
+当前 Bot 默认公开昵称、头像，不公开 QQ 资料入口；名册携带 Bot QQ 用于中心去重，隐藏 QQ 是公开接口的展示设置。完整契约见 [API.md](./API.md)。
 
-## 社区投稿代理
+## 联邦控制面
 
-- 实现：`pallas/product/community_stats/gallery_client.py`
-- 控制台：`/pallas/api/community-gallery` → 中心 `/v1/gallery/posts`
-- 写操作附带本机 `deployment_id`；有语料 / 心跳 token 时带 Bearer
-- 列表 `mine=true` 时按本部署筛选
-- 用户入口：控制台 **统计与语料 → 社区投稿**
+控制面、在线统计和共享语料各自配置。使用官方公开池时，Bot 可从公开 onboarding 获取共享入池配置，再用 bootstrap 领取 Redis 连接；私有池关闭公开入池口令后须手工配置。群归属、名册、能力及 claim 均由 Bot 与协调 Redis 实现。详见 [联邦协议与运维](federation.md)。
 
-完整契约见 [API.md](./API.md) § 社区投稿；主站展示见 [community-hub.md](./community-hub.md)。
+## 社区投稿（已停用）
+
+新版社区站与控制台不再提供投稿入口。中心默认 `GALLERY_ENABLED=false`，已停用时原有 `/v1/gallery/*` API 明确返回 503，不展示或删除历史数据。旧 Bot 控制台代理可能仍存在，升级控制台后不再展示入口。私有中心可显式启用旧接口进行归档管理，不恢复公开主站入口。
 
 ## 失败策略
 

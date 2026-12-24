@@ -1,42 +1,39 @@
-# 联邦协调 Redis 公网（coord 子域）
+# 联邦协调 Redis 部署
 
-Bot 跨 deployment ingress 去重使用 **TCP Redis**（非 HTTP），须单独解析子域并放行端口。
+Bot 跨部署协同使用 Redis 数据面，与社区中心 HTTPS 接口分开。优先采用专用 Redis 和可信私网/VPN；不能使用私网时，应部署 TLS、限制网络访问，并使用范围受控的凭据。完整协议和验收步骤见 [联邦协议与运维](../docs/federation.md)。
 
-## DNS
+## 现有 coord 子域部署
 
-生产与 `stats.pallasbot.top` 同属 **`pallasbot.top`** 时，在 **pallasbot.top** 解析控制台添加：
+下面说明兼容已有公网 TCP 入口的部署结构，不代表推荐对所有互联网访问者开放普通 Redis。
 
-| 类型 | 主机记录 | 记录值 | 完整域名 |
-| --- | --- | --- | --- |
-| **A** | `coord` | 中心机公网 IP（与 `stats` 相同，如 `47.99.97.47`） | **`coord.pallasbot.top`** |
-
-> 勿与 **`coord.pallas.top`**（`pallas.top` 根域）混淆：二者是不同域名。Bot bootstrap 里的 `coord.redis_url` 主机名须与你在 DNS 里添加的记录一致。
-
-生效后自检：
-
-```bash
-dig +short coord.pallasbot.top A
-redis-cli -h coord.pallasbot.top -p 6380 -a '<REDIS_COORD_PASSWORD>' --no-auth-warning ping
-```
-
-## 端口与安全组
-
-| 项 | 值 |
+| 项目 | 示例 |
 | --- | --- |
-| 公网端口 | **6380**（映射容器 6379） |
-| 协议 | TCP |
-| 云安全组 | 入站放行 `6380/tcp`（建议仅信任 IP 段；公网暴露务必设强密码） |
-| 本机维护 | `127.0.0.1:6382` 同实例，仅供中心机本机调试 |
+| DNS | `coord.pallasbot.top` → 协调服务地址 |
+| 私网/可信入口 | 由维护者配置；现有 TCP 入口端口为 `6380` |
+| 容器端口 | `6379` |
+| 本机维护 | 可单独绑定 `127.0.0.1:6382` |
 
-## 中心配置（`config/stats.toml` `[env]`）
+DNS、网络策略和联邦 bootstrap 返回的 URL 应一致。获取 DNS 可使用 `dig +short coord.pallasbot.top A`。
+
+当前仓库的 [Compose 示例](docker-compose.coord-redis.example.yml) 是旧的密码认证明文 TCP 模式，部署前必须替换凭据并自行配置可信网络限制；不能直接把该文件当成 TLS/多租户安全方案。生产建议采用专用实例，勿与其他业务数据库共用高权限 Redis 凭据。
+
+## 中心配置
+
+在 `config/stats.toml` 的 `[env]` 中填写真实可达的连接方式：
 
 ```toml
-FEDERATE_COORD_REDIS_URL = "redis://:<url-encoded-password>@coord.pallasbot.top:6380/2"
+FEDERATE_COORD_REDIS_URL = "rediss://<username>:<url-encoded-password>@coord.example.com:6380/0"
 ```
 
-密码写在 `config/redis.coord.env`（`REDIS_COORD_PASSWORD`，勿提交 git）。`GET /v1/bootstrap` 的 `coord.redis_url` 与此一致；改 URL 后 Bot 需重新拉 bootstrap（重启 hub 或控制台保存联邦控制面触发刷新）。
+这里假设服务端已经配置 TLS 和对应账号；已有非 TLS 私网部署可使用实际的 `redis://` 地址。密码和完整 URL 不进入 Git 或共享日志。
 
-## 与分片 Redis 的关系
+`GET /v1/bootstrap` 在鉴权通过后向 Bot 下发连接串。更换池、地址、凭据或 key 前缀时，安排所有成员重新拉取并验证，不要求现有连接自动轮换。私有池应关闭公开入池凭据并单独分发。
 
-- 分片仍用 Bot 本机 `REDIS_URL`（如 `127.0.0.1:6379/0`）。
-- 联邦协调 Redis 使用 **db/2** 与 key 前缀 `pallas:fed:{federate_id}:`，可与分片共用同一 Redis **实例**但应用不同 URL/库号。
+## 与其他 Redis 的关系
+
+- Bot 本地 Redis（业务、缓存或 AI 任务）与联邦协调 Redis 是不同职责，不再存在旧版分片运行模式。
+- 中心限流 Redis 只供中心 HTTP 限流；协调 Redis 供跨部署名册与 claim 使用。
+- 不同 Redis DB 编号以及 `pallas:fed:<pool>` 前缀仅是命名空间，不是安全隔离。
+- 中心通过聚合监控读取现存 ingress claim；HTTP 健康检查并不能证明各部署协调连接正常。
+
+正式升级前按 [联邦验收清单](../docs/federation.md#6-升级验收) 在隔离测试池验证，确认权限、去重和故障恢复，再变更生产环境。

@@ -32,8 +32,8 @@ uv run pallas-community-stats
 
 ## 约定
 
-- API 变更须同步 `docs/API.md` 与 `docs/client-integration.md`。
-- 不存储 QQ、群号、消息正文；心跳仅 `deployment_id` 与聚合计数。
+- API 变更须同步 `docs/API.md` 与 `docs/client-integration.md`；联邦契约变更还需同步 `docs/federation.md` 并验证 Bot 兼容。
+- 统计心跳只存部署标识及聚合计数，不接收群号或群聊正文；可选名册会存储 Bot QQ 供去重，公开接口遵循展示开关。主动投稿可包含正文和图片。
 - **语料 API**（`/v1/corpus/*`）仅存匿名 `keywords` 与短句回复，不含 QQ/群号；`group_id=0` 为社区全局语料。
 - 默认不提交 `config/stats.toml`、`.env`、`data/`。
 

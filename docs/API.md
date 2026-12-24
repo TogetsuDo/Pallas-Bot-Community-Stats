@@ -109,7 +109,7 @@
 
 ### 启用
 
-中心须配置 `BOOTSTRAP_ENABLED=true`、`INSTANCE_SECRET`（非空）、`FEDERATE_ID`；协调 Redis 填 `FEDERATE_COORD_REDIS_URL`（可与中心限流 Redis 同实例、不同 DB/前缀）。
+中心须配置 `BOOTSTRAP_ENABLED=true`、`INSTANCE_SECRET`（非空）、`FEDERATE_ID`；协调 Redis 填 `FEDERATE_COORD_REDIS_URL`（生产优先使用专用 Redis；不同 DB/前缀不等于权限隔离）。
 
 ### 鉴权
 
@@ -150,7 +150,7 @@
 | `coord.claim_ttl_sec` | ingress claim TTL（秒） |
 | `expires_at` | 建议在此时间前重新拉取 bootstrap |
 
-未配置 `FEDERATE_COORD_REDIS_URL` 时 `coord` 可为 `null`（仅下发 `federate_id`）。
+未配置 `FEDERATE_COORD_REDIS_URL` 时 `coord` 可为 `null`（仅下发 `federate_id`）。bootstrap 和 onboarding 响应（包括错误）均带 `Cache-Control: no-store`，不得共享缓存。
 
 ### 错误
 
@@ -162,7 +162,7 @@
 
 ## `GET /v1/federation/onboarding`
 
-供 Bot 控制台「统计与语料」页展示的 **Phase 2 入池说明**（公开只读，无需鉴权）。
+供 Bot 控制台「统计与语料」页展示的联邦入池说明（公开，无需鉴权）。HTTP 响应仍为 schema v1、phase 2；这与 Bot Redis 命令能力/ingress 协议 v2 不同，见 [联邦协议](federation.md)。
 
 ### 启用
 
@@ -171,7 +171,7 @@
 | 环境变量 | 说明 |
 | --- | --- |
 | `FEDERATION_ONBOARDING_ENABLED` | 显式开/关；留空则随 bootstrap 配置推断 |
-| `FEDERATION_ONBOARDING_PUBLISH_SECRET` | 默认 `true`；为 `false` 时不返回 `instance_secret`（仅步骤与池信息） |
+| `FEDERATION_ONBOARDING_PUBLISH_SECRET` | 当前默认 `true`（公开共享入池凭据）；私有池应显式设为 `false`，不返回凭据。公开池切换需要考虑旧端自动入池兼容。 |
 
 ### 响应 200
 
@@ -286,7 +286,8 @@
     "members_total": 12,
     "members_online": 5,
     "members_recent_24h": 2,
-    "coord_active_deployments": 3
+    "coord_active_deployments": 3,
+    "coord_roster_deployments": 2
   }
 }
 ```
@@ -296,7 +297,8 @@
 | `federation.members_total` | 累计入池：曾向中心 **成功领取** 联邦配置（`GET /v1/bootstrap`）的自托管套数 |
 | `federation.members_online` | 在线入池：已入池且在 `online_ttl_sec` 内向中心 **上报过心跳**；与 Redis claim 无直接关系 |
 | `federation.members_recent_24h` | 近 24 小时领取过 bootstrap 的 deployment 数 |
-| `federation.coord_active_deployments` | 去重活跃：协调 Redis 上仍有 ingress **claim** 的 deployment 数（须实际处理群消息）；中心未配 Redis 或扫描失败时为 `null`；中心侧按 Redis URL + 前缀 **缓存 60 秒** |
+| `federation.coord_roster_deployments` | 当前协调 Redis TTL peer 名册中的部署数（不同于统计心跳在线）；扫描失败、超限或未配置时为 `null`。 |
+| `federation.coord_active_deployments` | 去重活跃：协调 Redis 上仍有 ingress **claim** 的 deployment 数（须实际处理群消息）；中心未配 Redis 或扫描失败时为 `null`；受扫描上限与超时影响，为近似值而非实时在线部署数；中心侧按 Redis URL + 前缀 **缓存 60 秒** |
 | `deployments.catalog_bots_online_sum` | 在线部署上报的 `catalog_bots` 之和 |
 | `deployments.active_recent_24h` | 近 24 小时有心跳的 deployment 数 |
 | `deployments.online_versions` | 在线部署版本 Top 5（不含 deployment_id）；展示为主版本号（`major.minor.patch`，不含 dirty / git 后缀）；先按在线套数降序，套数相同时较新版本优先 |
@@ -453,7 +455,7 @@
 
 ## 社区投稿（`/v1/gallery`）
 
-主站「社区投稿」墙与 Bot 控制台代理共用本前缀。`GALLERY_ENABLED=false` 时创建 / 删除返回 **503**。
+旧投稿功能已默认关闭，社区主站和控制台不再提供投稿入口。所有 `/v1/gallery/*` 读写及后台管理在关闭时返回 **503**；数据库与历史图片保留。下面仅为显式启用旧 API 的私有维护场景保留兼容文档。
 
 ### 鉴权（写操作）
 
@@ -525,6 +527,8 @@
 
 ## 环境变量
 
+公开写入限流使用可信反代链解析客户端地址。 `STATS_TRUSTED_PROXY_CIDRS` 默认允许 loopback 与常规 Docker bridge；应按实际反代地址缩小范围，边缘代理应覆盖而非信任客户端提交的转发头。
+
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `HOST` | `0.0.0.0` | 监听地址 |
@@ -540,11 +544,11 @@
 | `CORPUS_DEFAULT_CONTRIBUTE` | `true` | 新 enroll 默认是否允许 contribute |
 | `CORPUS_ENROLL_REQUIRES_HEARTBEAT_TOKEN` | `false` | enroll 是否要求心跳 Bearer |
 | `CORPUS_TOKEN_TTL_SEC` | `0` | token 有效期；0 表示不过期 |
-| `GALLERY_ENABLED` | `true` | 是否允许投稿写操作 |
+| `GALLERY_ENABLED` | `false` | 旧投稿 API 总开关（含读写与后台管理）；默认停用，不删除历史数据 |
 | `GALLERY_MEDIA_DIR` | `data/gallery` | 投稿图片目录 |
 | `GALLERY_PER_HOUR` | `30` | 单部署每小时投稿上限 |
 | `GALLERY_PER_DAY` | `10` | 单部署每日投稿上限 |
-| `GALLERY_ADMIN_SECRET` | 空 | 非空则启用 `/admin` 投稿管理；勿提交到仓库 |
+| `GALLERY_ADMIN_SECRET` | 空 | 且旧投稿 API 显式启用时，允许通过管理 API 操作；勿提交到仓库 |
 | `BAIDU_CENSOR_API_KEY` | 空 | 百度内容审核 API Key；与 Secret 同时非空时启用机审 |
 | `BAIDU_CENSOR_SECRET_KEY` | 空 | 百度内容审核 Secret Key |
 | `GALLERY_CENSOR_IMAGE` | `true` | 是否对投稿图片调用图片审核 |
@@ -552,4 +556,4 @@
 
 ## 隐私
 
-默认心跳**不**附带名册、群号或消息正文。仅当部署 **opt-in** `roster_public=true` 时，心跳可附带公开名册（`roster`）供气泡墙展示。公开 API 按 `roster_show_qq` / `roster_show_profile` 返回昵称、头像、可选 QQ 与 `profile_url`，不含群号与消息正文。语料 API 仅存匿名 `keywords` 与短句（`group_id=0`），不含 QQ/群号。社区投稿为维护者**主动提交**的公开展示内容（正文与图片），与心跳名册无关。
+普通统计心跳不附带群号或消息正文。当部署提交 `roster_public=true` 时，可附带名册（`roster`）供气泡墙展示。当前 Bot 默认公开昵称/头像，不公开 QQ 资料入口；中心为去重持久化上传的名册 QQ，展示开关不等于没有采集。公开 API 按 `roster_show_qq` / `roster_show_profile` 返回昵称、头像、可选 QQ 与 `profile_url`，不含群号与消息正文。语料 API 仅存匿名 `keywords` 与短句（`group_id=0`），不含 QQ/群号。旧投稿数据为曾主动提交的内容（正文与图片），目前默认关闭公开访问并保留历史数据，与心跳名册无关。
