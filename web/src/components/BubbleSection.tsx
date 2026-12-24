@@ -1,17 +1,11 @@
-import { useEffect, useRef } from "react";
-import { fetchBubbleRoster, formatNum, type BubbleBot } from "@/api";
+import { useEffect, useRef, useState } from "react";
+import { fetchBubbleRoster, type BubbleBot } from "@/api";
 
-type BubbleSectionProps = {
-  onHeaderStats?: (text: string) => void;
-  onHeaderError?: () => void;
-};
-
-export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionProps) {
+export function BubbleSection() {
   const sectionRef = useRef<HTMLElement>(null);
-  const onHeaderStatsRef = useRef(onHeaderStats);
-  const onHeaderErrorRef = useRef(onHeaderError);
-  onHeaderStatsRef.current = onHeaderStats;
-  onHeaderErrorRef.current = onHeaderError;
+  const refreshRef = useRef<() => void>(() => {});
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -33,19 +27,28 @@ export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionPro
       });
       wall = bubbleWall;
 
-      bubbleWall.observe(async () => {
+      const load = async () => {
+        setLoading(true);
         try {
           const data = await fetchBubbleRoster();
-          onHeaderStatsRef.current?.(
-            `在线 ${formatNum(data.bots_online)} / ${formatNum(data.bots_total)} 只公开牛`,
-          );
+          setError(false);
           return data.bots;
         } catch (err) {
-          onHeaderErrorRef.current?.();
+          setError(true);
+          botList.markUnavailable();
           throw err;
+        } finally {
+          setLoading(false);
         }
-      });
-    })();
+      };
+      bubbleWall.observe(load);
+      refreshRef.current = () => bubbleWall.refreshNow();
+    })().catch(() => {
+      setError(true);
+      setLoading(false);
+      // If the visualization chunk could not load, retry the page itself.
+      refreshRef.current = () => window.location.reload();
+    });
 
     return () => {
       cancelled = true;
@@ -57,15 +60,12 @@ export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionPro
     <section
       id="bubble"
       ref={sectionRef}
-      className="section section--bubble scroll-mt-20 border-b border-[var(--border)] py-12 sm:py-14"
+      className="hub-section section section--bubble border-t border-[var(--border)] py-6 sm:py-8"
     >
       <div className="mx-auto max-w-[var(--content-max)] px-[var(--page-gutter)]">
         <div className="section__intro mb-5">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-            Roster
-          </p>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold text-[var(--text)]">在线牛牛</h2>
+            <h2 className="text-xl font-semibold text-[var(--text)]">公开牛牛名册</h2>
             <div
               className="bubble-view-toggle"
               data-bubble-view-toggle
@@ -90,11 +90,12 @@ export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionPro
               </button>
             </div>
           </div>
-          <p className="bubble-section__legend mt-2 text-sm text-[var(--text-muted)]" data-bubble-legend>
+          <p className="bubble-section__legend mt-2 text-sm text-[var(--text-muted)]" data-bubble-legend role="status">
             加载名册气泡…
           </p>
         </div>
 
+        {error && <p role="alert" className="mb-3 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">名册暂不可用，可能是网络或服务问题。 <button type="button" className="hub-inline-control" onClick={() => refreshRef.current()} disabled={loading}>重试</button></p>}
         <div className="bubble-shell tech-shell">
           <div data-bubble-empty className="bubble-empty" hidden />
           <div data-bubble-canvas className="bubble-canvas bubble-canvas--loading">
@@ -108,17 +109,16 @@ export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionPro
               查看全部牛牛
             </button>
             <span className="bot-list__count" data-bot-list-count>
-              上报公开 0 只 · 在线 0 只
+              同步名册…
             </span>
           </div>
           <div data-bot-list-panel className="bot-list__panel" hidden>
-            <div className="bot-list__filters" role="tablist" aria-label="牛牛筛选">
+            <div className="bot-list__filters" role="group" aria-label="牛牛筛选">
               <button
                 type="button"
                 className="bot-list__filter bot-list__filter--active"
                 data-bot-filter="all"
-                role="tab"
-                aria-selected="true"
+                aria-pressed="true"
               >
                 全部
               </button>
@@ -126,8 +126,7 @@ export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionPro
                 type="button"
                 className="bot-list__filter"
                 data-bot-filter="online"
-                role="tab"
-                aria-selected="false"
+                aria-pressed="false"
               >
                 在线
               </button>
@@ -135,12 +134,12 @@ export function BubbleSection({ onHeaderStats, onHeaderError }: BubbleSectionPro
                 type="button"
                 className="bot-list__filter"
                 data-bot-filter="offline"
-                role="tab"
-                aria-selected="false"
+                aria-pressed="false"
               >
                 离线
               </button>
             </div>
+            <input type="search" data-bot-list-search className="hub-list-search" aria-label="搜索公开牛牛" placeholder="搜索昵称或公开 QQ" />
             <div data-bot-list-host className="bot-list__host" />
           </div>
         </div>

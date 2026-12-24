@@ -166,7 +166,7 @@
 
 .corpus-hot__pill--top1 .corpus-hot__pill-rank {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-contrast);
 }
 
 .corpus-hot__pill--top2 .corpus-hot__pill-rank,

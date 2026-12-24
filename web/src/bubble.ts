@@ -130,9 +130,17 @@ export class BubbleWall {
     this.bindDocDismiss();
   }
 
+  private loader?: () => Promise<BubbleBot[]>;
+  private refreshing = false;
+
+  refreshNow(): void {
+    if (this.loader) void this.refresh(this.loader);
+  }
+
   observe(load: () => Promise<BubbleBot[]>): void {
     if (this.started) return;
     this.started = true;
+    this.loader = load;
     void this.refresh(load);
     this.pollTimer = window.setInterval(() => void this.refresh(load), BUBBLE_POLL_MS);
   }
@@ -326,17 +334,21 @@ export class BubbleWall {
   }
 
   private async refresh(load: () => Promise<BubbleBot[]>): Promise<void> {
-    this.canvasHost.classList.add("bubble-canvas--loading");
+    if (this.refreshing) return;
+    this.refreshing = true;
+    if (!this.lastBots.length) this.canvasHost.classList.add("bubble-canvas--loading");
     try {
       const bots = await load();
       await this.render(bots);
-    } catch (err) {
-      this.empty.hidden = false;
-      this.empty.textContent = `气泡数据加载失败：${err instanceof Error ? err.message : String(err)}`;
-      this.canvasHost.innerHTML = "";
-      this.onBotsChange?.([]);
-      this.hidePopover();
+    } catch {
+      this.legend.textContent = this.lastBots.length ? "名册同步失败 · 当前为上次成功快照" : "名册同步失败";
+      if (!this.lastBots.length) {
+        this.empty.hidden = false;
+        this.empty.textContent = "暂未获取到名册数据。";
+        this.canvasHost.innerHTML = "";
+      }
     } finally {
+      this.refreshing = false;
       this.canvasHost.classList.remove("bubble-canvas--loading");
     }
   }
@@ -373,7 +385,7 @@ export class BubbleWall {
 
     const width = this.canvasHost.clientWidth || 960;
     const isNarrow = width <= 560;
-    const baseHeight = isNarrow ? Math.max(440, width * 0.95) : Math.max(540, Math.min(740, width * 0.62));
+    const baseHeight = isNarrow ? Math.max(350, width * 0.95) : Math.max(450, Math.min(620, width * 0.55));
     this.lastViewport = { width, height: baseHeight };
     this.sphereRadius = Math.min(width, baseHeight) * (isNarrow ? 0.58 : 0.66);
 
@@ -520,7 +532,7 @@ export class BubbleWall {
 
     if (!this.resizeObserver) {
       this.resizeObserver = new ResizeObserver(() => {
-        if (this.lastBots.length) void this.render(this.lastBots);
+        if (this.lastBots.length && Math.abs(this.canvasHost.clientWidth - (this.lastViewport?.width ?? 0)) > 1) void this.render(this.lastBots);
       });
       this.resizeObserver.observe(this.canvasHost);
     }

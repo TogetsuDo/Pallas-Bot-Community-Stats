@@ -4,49 +4,54 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0f0f12;
+  --bg: #141416;
   --bg-soft: #141416;
-  --bg-deep: #0f0f12;
+  --bg-deep: #141416;
   --bg-elev: #18181b;
-  --surface: rgba(28, 28, 33, 0.72);
-  --surface-elevated: rgba(34, 34, 40, 0.82);
-  --surface-muted: rgba(20, 20, 24, 0.55);
-  --panel: rgba(28, 28, 33, 0.68);
+  --surface: #1c1c21;
+  --surface-elevated: #222228;
+  --surface-muted: #27272a;
+  --panel: #1c1c21;
   --cyan: var(--accent);
   --cyan-soft: var(--accent-soft);
   --text: #f4f4f5;
   --text-muted: #a1a1aa;
   --muted: #a1a1aa;
-  --accent: #a78bfa;
-  --accent-contrast: #ffffff;
-  --accent-soft: rgba(167, 139, 250, 0.16);
-  --accent-glow: rgba(167, 139, 250, 0.38);
+  --accent: #f4f4f5;
+  --accent-contrast: #18181b;
+  --accent-soft: rgba(244, 244, 245, 0.10);
+  --accent-glow: transparent;
   --online: #4ade80;
-  --offline: #71717a;
-  --border: rgba(255, 255, 255, 0.06);
+  --offline: #64748b;
+  --border: rgba(255, 255, 255, 0.10);
   --border-strong: rgba(255, 255, 255, 0.1);
   --radius: 10px;
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
-  --radius-control: 8px;
+  --radius-control: 10px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --content-max: 1080px;
+  --content-max: 1200px;
   --page-gutter: clamp(16px, 4vw, 28px);
-  --glass-blur: 18px;
-  --glass-bg: rgba(28, 28, 33, 0.55);
+  --glass-blur: 0px;
+  --glass-border-strong: var(--border-strong);
+  --glass-bg-strong: var(--surface-elevated);
+  --glass-highlight: none;
+  --glass-shadow: none;
+  --shell-top: var(--surface);
+  --glass-bg: var(--surface);
   --glass-border: rgba(255, 255, 255, 0.08);
   --bubble-avatar-fill: #1c1c21;
   --control-bg: #1c1c21;
-  --font-sans: "Poppins", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: "Pallas MiSans", "MiSans VF", "MiSans", "Poppins", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --ui-background: 240 6% 6%;
   --ui-foreground: 240 5% 96%;
   --ui-card: 240 6% 12%;
   --ui-card-foreground: 240 5% 96%;
-  --ui-primary: 258 90% 76%;
-  --ui-primary-foreground: 0 0% 100%;
+  --ui-primary: 240 5% 96%;
+  --ui-primary-foreground: 240 6% 10%;
   --ui-secondary: 240 5% 14%;
   --ui-secondary-foreground: 240 5% 96%;
   --ui-muted: 240 5% 14%;
@@ -55,34 +60,34 @@
   --ui-accent-foreground: 240 5% 96%;
   --ui-border: 240 4% 18%;
   --ui-input: 240 4% 20%;
-  --ui-ring: 258 90% 76%;
+  --ui-ring: 240 5% 80%;
 }
 
 html[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f7f8;
+  --bg: #fcfcfc;
   --bg-soft: #f0f0f2;
-  --bg-deep: #f7f7f8;
+  --bg-deep: #fcfcfc;
   --bg-elev: #ffffff;
-  --surface: rgba(255, 255, 255, 0.78);
-  --surface-elevated: rgba(255, 255, 255, 0.92);
-  --surface-muted: rgba(255, 255, 255, 0.55);
-  --panel: rgba(255, 255, 255, 0.78);
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-muted: #f4f4f5;
+  --panel: #ffffff;
   --cyan: var(--accent);
   --cyan-soft: var(--accent-soft);
-  --text: #18181b;
-  --text-muted: #71717a;
-  --muted: #71717a;
-  --accent: #7c3aed;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --muted: #64748b;
+  --accent: #111827;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(124, 58, 237, 0.12);
-  --accent-glow: rgba(124, 58, 237, 0.22);
+  --accent-soft: rgba(17, 24, 39, 0.08);
+  --accent-glow: transparent;
   --online: #16a34a;
   --offline: #94a3b8;
-  --border: rgba(24, 24, 27, 0.08);
+  --border: rgba(24, 24, 27, 0.11);
   --border-strong: rgba(24, 24, 27, 0.14);
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-bg: var(--surface);
+  --glass-border: rgba(24, 24, 27, 0.11);
   --bubble-avatar-fill: #e4e4e7;
   --control-bg: #ffffff;
 
@@ -90,7 +95,7 @@ html[data-theme="light"] {
   --ui-foreground: 240 6% 10%;
   --ui-card: 0 0% 100%;
   --ui-card-foreground: 240 6% 10%;
-  --ui-primary: 263 70% 58%;
+  --ui-primary: 222 47% 11%;
   --ui-primary-foreground: 0 0% 100%;
   --ui-secondary: 240 5% 96%;
   --ui-secondary-foreground: 240 6% 10%;
@@ -100,7 +105,7 @@ html[data-theme="light"] {
   --ui-accent-foreground: 240 6% 10%;
   --ui-border: 240 6% 86%;
   --ui-input: 240 6% 86%;
-  --ui-ring: 263 70% 58%;
+  --ui-ring: 222 47% 11%;
 }
 
 @layer base {

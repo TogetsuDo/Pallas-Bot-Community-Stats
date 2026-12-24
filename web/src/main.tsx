@@ -1,8 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { App } from "@/App";
-import { AdminPage } from "@/pages/AdminPage";
-import { SubmitPage } from "@/pages/SubmitPage";
 import brandMarkUrl from "@/assets/brand-avatar.png?url";
 import "@fontsource/poppins/400.css";
 import "@fontsource/poppins/500.css";
@@ -44,12 +42,13 @@ const rootEl = document.querySelector("#root");
 if (!rootEl) throw new Error("#root missing");
 
 const path = window.location.pathname.replace(/\/+$/, "") || "/";
-const isAdmin = path === "/admin";
-const isSubmit = path === "/submit";
+if (["/admin", "/submit", "/gallery"].includes(path) || window.location.hash === "#gallery") {
+  window.history.replaceState(null, "", "/");
+}
 
 createRoot(rootEl).render(
   <QueryClientProvider client={queryClient}>
-    {isAdmin ? <AdminPage /> : isSubmit ? <SubmitPage /> : <App />}
+    <App />
   </QueryClientProvider>,
 );
 
@@ -57,12 +56,5 @@ requestAnimationFrame(() => {
   const splash = document.querySelector("#boot-splash");
   if (!splash) return;
   splash.classList.add("boot-splash--hide");
-  window.setTimeout(() => splash.remove(), 500);
-});
-
-requestAnimationFrame(() => {
-  const splash = document.querySelector("#boot-splash");
-  if (!splash) return;
-  splash.classList.add("boot-splash--hide");
-  window.setTimeout(() => splash.remove(), 500);
+  window.setTimeout(() => splash.remove(), 180);
 });

@@ -1,53 +1,21 @@
-import brandMarkUrl from "@/assets/brand-avatar.png?url";
 import { Button } from "@/components/ui/button";
 
 export function Hero() {
   return (
-    <section
-      className="relative overflow-hidden border-b border-[var(--border)]"
-      aria-label="品牌介绍"
-    >
-      <div
-        className="pointer-events-none absolute inset-0"
-        aria-hidden="true"
-        style={{
-          background:
-            "radial-gradient(ellipse 70% 55% at 78% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%), radial-gradient(ellipse 50% 40% at 10% 20%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%)",
-        }}
-      />
-      <div className="relative mx-auto max-w-[var(--content-max)] px-[var(--page-gutter)] pb-16 pt-14 sm:pb-20 sm:pt-20">
-        <img
-          src={brandMarkUrl}
-          alt="Pallas-Bot"
-          width={88}
-          height={88}
-          className="mb-6 rounded-[18px] shadow-[0_12px_40px_color-mix(in_srgb,var(--accent)_22%,transparent)]"
-          decoding="async"
-        />
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[color-mix(in_srgb,var(--accent)_85%,white)]">
-          Pallas-Bot
+    <section className="mx-auto max-w-[var(--content-max)] px-[var(--page-gutter)] pb-4 pt-7 sm:flex sm:items-end sm:justify-between sm:gap-6 sm:pt-9" aria-label="品牌介绍">
+      <div>
+        <h1 className="mb-2 text-[28px] font-bold tracking-tight sm:text-[34px]">社区中心</h1>
+        <p className="max-w-xl text-sm leading-relaxed text-[var(--text-muted)]">
+          Pallas-Bot 公共生态状态：在线部署、公开牛牛名册与共享语料。仅展示自愿接入的统计与公开数据。
         </p>
-        <h1 className="mb-4 max-w-xl text-4xl font-bold tracking-tight text-[var(--text)] sm:text-5xl">
-          社区中心
-        </h1>
-        <p className="mb-8 max-w-lg text-[15px] leading-relaxed text-[var(--text-muted)]">
-          公开名册、在线部署与共享语料的社区入口。不上报群号与消息正文；气泡墙仅展示
-          opt-in 公开的名册。
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild size="lg">
-            <a href="#bubble">查看在线牛牛</a>
-          </Button>
-          <Button asChild size="lg" variant="outline">
-            <a
-              href="https://github.com/TogetsuDo/Pallas-Bot-Community-Stats/blob/main/docs/API.md"
-              target="_blank"
-              rel="noreferrer"
-            >
-              API 文档
-            </a>
-          </Button>
-        </div>
+      </div>
+      <div className="mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0">
+        <Button asChild variant="outline" size="lg">
+          <a href="https://PallasBot.github.io/Pallas-Bot-Docs/" target="_blank" rel="noreferrer">使用文档 ↗</a>
+        </Button>
+        <Button asChild variant="outline" size="lg">
+          <a href="https://github.com/PallasBot/Pallas-Bot/releases" target="_blank" rel="noreferrer">正式版本 ↗</a>
+        </Button>
       </div>
     </section>
   );

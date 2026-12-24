@@ -20,6 +20,9 @@ export class BotListPanel {
   private filter: BotListFilter = "all";
   private open = false;
   private bots: BubbleBot[] = [];
+  private loaded = false;
+  private query = "";
+  private unavailable = false;
 
   constructor(section: HTMLElement) {
     this.section = section;
@@ -31,6 +34,10 @@ export class BotListPanel {
   }
 
   private bind(): void {
+    this.panel.querySelector<HTMLInputElement>("[data-bot-list-search]")?.addEventListener("input", (event) => {
+      this.query = (event.target as HTMLInputElement).value.trim().toLowerCase();
+      this.renderList();
+    });
     this.toggleBtn.addEventListener("click", () => {
       this.open = !this.open;
       this.panel.hidden = !this.open;
@@ -50,7 +57,15 @@ export class BotListPanel {
     });
   }
 
+  markUnavailable(): void {
+    this.unavailable = true;
+    this.countEl.textContent = this.loaded ? "名册同步失败 · 上次快照" : "名册暂不可用";
+    if (this.open) this.renderList();
+  }
+
   update(bots: BubbleBot[]): void {
+    this.loaded = true;
+    this.unavailable = false;
     this.bots = bots;
     const online = bots.filter((bot) => bot.online).length;
     this.countEl.textContent = `上报公开 ${bots.length} 只 · 在线 ${online} 只`;
@@ -61,17 +76,23 @@ export class BotListPanel {
     this.panel.querySelectorAll<HTMLButtonElement>("[data-bot-filter]").forEach((btn) => {
       const active = btn.dataset.botFilter === this.filter;
       btn.classList.toggle("bot-list__filter--active", active);
-      btn.setAttribute("aria-selected", active ? "true" : "false");
+      if (btn.getAttribute("role") === "tab") btn.setAttribute("aria-selected", active ? "true" : "false");
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
 
   private filteredBots(): BubbleBot[] {
-    if (this.filter === "online") return this.bots.filter((bot) => bot.online);
-    if (this.filter === "offline") return this.bots.filter((bot) => !bot.online);
-    return this.bots;
+    return this.bots.filter((bot) => {
+      const matchesStatus = this.filter === "all" || (this.filter === "online" ? bot.online : !bot.online);
+      return matchesStatus && (!this.query || bot.nickname.toLowerCase().includes(this.query) || (bot.qq != null && String(bot.qq).includes(this.query)));
+    });
   }
 
   private renderList(): void {
+    if (!this.loaded) {
+      this.listHost.textContent = this.unavailable ? "名册暂不可用。" : "正在同步名册…";
+      return;
+    }
     const rows = this.filteredBots();
     if (!rows.length) {
       this.listHost.innerHTML = `<p class="bot-list__empty">当前筛选下暂无牛牛。</p>`;
@@ -86,8 +107,8 @@ export class BotListPanel {
           ? `<img class="bot-list__avatar" src="${escapeHtml(bot.avatar_url)}" alt="" width="40" height="40" loading="lazy" />`
           : `<span class="bot-list__avatar bot-list__avatar--fallback" aria-hidden="true">${escapeHtml((bot.nickname || "?").trim().slice(0, 1) || "?")}</span>`;
         const meta = bot.qq
-          ? `QQ ${bot.qq} · ${status}`
-          : `牛牛未公开QQ · ${status}`;
+          ? `QQ ${bot.qq}`
+          : "未公开 QQ";
         const action =
           bot.qq
             ? `<div class="bot-list__actions">

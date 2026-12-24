@@ -47,6 +47,7 @@ export type MonitorOverview = {
     members_total: number;
     members_online: number;
     members_recent_24h: number;
+    coord_roster_deployments?: number | null;
   } | null;
 };
 
@@ -96,7 +97,7 @@ export async function fetchOverview(): Promise<MonitorOverview> {
 }
 
 export async function fetchBubbleRoster(): Promise<RosterBubble> {
-  if (typeof window !== "undefined") {
+  if (import.meta.env.DEV && typeof window !== "undefined") {
     const params = new URLSearchParams(window.location.search);
     if (params.has("demo_clusters") || params.get("demo") === "clusters") {
       return buildDemoClusterRoster();

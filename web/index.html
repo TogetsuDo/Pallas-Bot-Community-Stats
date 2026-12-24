@@ -9,17 +9,17 @@
     <style>
       :root {
         color-scheme: dark;
-        --boot-bg: #0f0f12;
+        --boot-bg: #141416;
         --boot-text: #a1a1aa;
-        --boot-accent: #a78bfa;
-        --boot-cyan: #c4b5fd;
+        --boot-accent: #f4f4f5;
+        --boot-cyan: #f4f4f5;
       }
       html[data-boot-theme="light"] {
         color-scheme: light;
-        --boot-bg: #f7f7f8;
+        --boot-bg: #fcfcfc;
         --boot-text: #71717a;
-        --boot-accent: #7c3aed;
-        --boot-cyan: #8b5cf6;
+        --boot-accent: #111827;
+        --boot-cyan: #111827;
       }
       html,
       body {
@@ -37,14 +37,12 @@
         justify-content: center;
         gap: 18px;
         background:
-          radial-gradient(ellipse 80% 50% at 8% -12%, rgba(167, 139, 250, 0.16), transparent 58%),
-          radial-gradient(ellipse 60% 44% at 92% -6%, rgba(196, 181, 253, 0.12), transparent 54%),
           var(--boot-bg);
         color: var(--boot-text);
         font-family: "Poppins", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
         transition:
-          opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-          visibility 0.45s;
+          opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+          visibility 0.15s;
       }
       #boot-splash.boot-splash--hide {
         opacity: 0;
@@ -106,6 +104,7 @@
           content: "...";
         }
       }
+      @media (prefers-reduced-motion: reduce) { #boot-splash, #boot-splash * { animation: none !important; transition: none !important; } }
     </style>
     <script>
       (function () {
@@ -114,6 +113,7 @@
           var dark =
             mode === "dark" ||
             (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
           if (!dark) document.documentElement.dataset.bootTheme = "light";
         } catch (e) {
           /* ignore */
@@ -128,6 +128,7 @@
             if (!resp.ok) throw new Error(key + " " + resp.status);
             return resp.json();
           });
+          hub[key].catch(function () {});
         }
         arm("overview", "/v1/monitor/overview");
         arm("roster", "/v1/roster/bubble");

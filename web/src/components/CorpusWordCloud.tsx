@@ -161,7 +161,7 @@ export default function CorpusWordCloud({
       {busy && !items.length && !loadedOnce ? (
         <p className="corpus-hot__status text-[var(--text-muted)]">加载{scopeLabel}热词…</p>
       ) : err ? (
-        <p className="corpus-hot__status text-[var(--warn,#fbbf24)]">热词加载失败：{err}</p>
+        <p className="corpus-hot__status text-[var(--warn,#fbbf24)]">热词暂不可用。 <button type="button" className="hub-inline-control" onClick={() => void loadHot()}>重试</button></p>
       ) : !items.length && loadedOnce ? (
         <p className="corpus-hot__status text-[var(--text-muted)]">
           {tab === "fleet"
