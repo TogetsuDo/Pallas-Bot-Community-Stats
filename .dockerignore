@@ -11,5 +11,9 @@ __pycache__
 data
 web/node_modules
 web/dist
+web/.npm-cache
+.uv-cache
+.uv-tools
+.uv-tools-bin
 .env
 config/stats.toml
