@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 510" width="480" height="510" role="img" aria-labelledby="title desc">
+  <title id="title">Pallas-Bot 跨部署联邦架构</title>
+  <desc id="desc">每套 Bot 分别向社区中心发送 HTTPS 心跳并获取 bootstrap 配置，直接通过协调 Redis 互认名册和能力、抢占消息。社区中心查询 Redis 聚合监控；社区主站和控制台通过 HTTP API 读取中心。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse">
+      <path d="M0 0 7 3.5 0 7z" fill="#556780"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="478" height="508" rx="18" fill="#f4f6f9" stroke="#cdd6e2" stroke-width="2"/>
+  <g font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle" fill="#172238">
+    <text x="240" y="33" font-size="18" font-weight="700">跨部署联邦</text>
+    <rect x="16" y="49" width="448" height="116" rx="12" fill="#e8edf3" stroke="#c2cddd"/>
+    <text x="240" y="72" font-size="14" fill="#40536b">同池各部署均独立连接下方两端</text>
+    <g fill="#fff" stroke="#b8c5d6">
+      <rect x="28" y="85" width="205" height="63" rx="9"/>
+      <rect x="247" y="85" width="205" height="63" rx="9"/>
+    </g>
+    <g font-weight="700" font-size="16">
+      <text x="130.5" y="111">部署 A</text>
+      <text x="349.5" y="111">部署 B</text>
+    </g>
+    <g font-size="13" fill="#40536b">
+      <text x="130.5" y="132">Pallas-Bot</text>
+      <text x="349.5" y="132">Pallas-Bot</text>
+    </g>
+
+    <g stroke="#556780" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M130.5 165V220"/>
+      <path d="M349.5 165V220" marker-start="url(#arrow)"/>
+    </g>
+    <g font-size="13" fill="#40536b" font-weight="500">
+      <rect x="40" y="181" width="181" height="22" rx="5" fill="#f4f6f9"/>
+      <text x="130.5" y="197">HTTPS 心跳 / bootstrap</text>
+      <rect x="264" y="181" width="171" height="22" rx="5" fill="#f4f6f9"/>
+      <text x="349.5" y="197">名册、能力、claim</text>
+    </g>
+
+    <rect x="16" y="222" width="205" height="88" rx="10" fill="#dbe8fa" stroke="#8aafd8"/>
+    <rect x="259" y="222" width="205" height="88" rx="10" fill="#dcf0e7" stroke="#87bba6"/>
+    <g font-size="18" font-weight="700">
+      <text x="118.5" y="257">社区中心</text>
+      <text x="361.5" y="257">协调 Redis</text>
+    </g>
+    <g font-size="13" fill="#40536b">
+      <text x="118.5" y="281">HTTP 控制面 · 本仓库</text>
+      <text x="361.5" y="281">Bot 直接协同与消息去重</text>
+    </g>
+
+    <path d="M221 266H259" fill="none" stroke="#556780" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="240" y="325" font-size="13" fill="#40536b">中心 → Redis：聚合监控</text>
+
+    <path d="M118.5 371V310" fill="none" stroke="#556780" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="75" y="338" width="88" height="22" rx="5" fill="#f4f6f9"/>
+    <text x="119" y="354" font-size="13" fill="#40536b">HTTP API</text>
+    <rect x="16" y="372" width="205" height="66" fill="#fff" stroke="#b8c5d6" rx="10"/>
+    <text x="118.5" y="399" font-size="17" font-weight="700">社区主站 / 控制台</text>
+    <text x="118.5" y="419" font-size="13" fill="#40536b">状态查询与管理入口</text>
+
+    <g text-anchor="start">
+      <text x="259" y="390" font-size="15" font-weight="700">同池约束</text>
+      <text x="259" y="411" font-size="13" fill="#40536b">池 ID、协调 Redis</text>
+      <text x="259" y="430" font-size="13" fill="#40536b">和 key 前缀一致</text>
+    </g>
+    <rect x="16" y="455" width="448" height="39" rx="8" fill="#e8edf3"/>
+    <text x="240" y="480" font-size="14" fill="#40536b">社区中心不转发群消息、媒体或模型请求</text>
+  </g>
+</svg>

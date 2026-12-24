@@ -48,15 +48,9 @@ Bot 控制台的 **插件 → 在线统计** 可调整统计和名册公开范�
 
 ## 🔗 联邦如何工作？
 
-```mermaid
-flowchart LR
-    A["部署 A · Pallas-Bot"] -->|"HTTPS 心跳 / bootstrap"| S["社区中心 · 本仓库"]
-    B["部署 B · Pallas-Bot"] -->|"HTTPS 心跳 / bootstrap"| S
-    A <-->|"名册、能力、claim"| R["协调 Redis"]
-    B <-->|"名册、能力、claim"| R
-    S -->|"聚合监控"| R
-    W["社区主站 / 控制台"] -->|"HTTP API"| S
-```
+![跨部署联邦架构：各 Bot 独立连接社区中心与协调 Redis，社区主站及控制台通过 HTTP API 查询中心。](assets/federation-overview.png)
+
+[查看矢量原图](assets/federation-overview.svg)
 
 社区中心提供 HTTP 控制面；Bot 自己进行群归属、能力与权限筛选、账号互认以及原子消息抢占。中心不代理群消息，也不代替各部署的媒体或模型服务。
 
