@@ -115,3 +115,66 @@ def test_open_mode_rate_limit_per_deployment(tmp_path, monkeypatch) -> None:
     dep = str(uuid.uuid4())
     assert c.post("/v1/heartbeat", json={"deployment_id": dep}).status_code == 200
     assert c.post("/v1/heartbeat", json={"deployment_id": dep}).status_code == 429
+
+
+def test_heartbeat_forwarded_address_requires_trusted_peer(tmp_path, monkeypatch) -> None:
+    from pallas_community_stats.ratelimit import clear_rate_limit_state_for_tests
+
+    monkeypatch.chdir(tmp_path)
+    clear_rate_limit_state_for_tests()
+    settings = Settings(
+        db_path=tmp_path / "rl.db",
+        heartbeat_token="",
+        heartbeat_min_interval_sec=0,
+        heartbeat_rate_per_ip_per_min=1,
+        trusted_proxy_cidrs="127.0.0.1/32",
+    )
+    c = TestClient(create_app(settings), client=("203.0.113.5", 12345))
+    assert c.post("/v1/heartbeat", json={"deployment_id": str(uuid.uuid4())}).status_code == 200
+    assert (
+        c.post(
+            "/v1/heartbeat",
+            json={"deployment_id": str(uuid.uuid4())},
+            headers={"X-Forwarded-For": "192.0.2.10"},
+        ).status_code
+        == 429
+    )
+
+
+def test_heartbeat_trusted_proxy_uses_rightmost_untrusted_address(tmp_path, monkeypatch) -> None:
+    from pallas_community_stats.ratelimit import clear_rate_limit_state_for_tests
+
+    monkeypatch.chdir(tmp_path)
+    clear_rate_limit_state_for_tests()
+    settings = Settings(
+        db_path=tmp_path / "rl.db",
+        heartbeat_token="",
+        heartbeat_min_interval_sec=0,
+        heartbeat_rate_per_ip_per_min=1,
+        trusted_proxy_cidrs="172.17.0.1/32,127.0.0.1/32",
+    )
+    c = TestClient(create_app(settings), client=("172.17.0.1", 12345))
+    assert (
+        c.post(
+            "/v1/heartbeat",
+            json={"deployment_id": str(uuid.uuid4())},
+            headers={"X-Forwarded-For": "192.0.2.1, 203.0.113.9, 127.0.0.1"},
+        ).status_code
+        == 200
+    )
+    assert (
+        c.post(
+            "/v1/heartbeat",
+            json={"deployment_id": str(uuid.uuid4())},
+            headers={"X-Forwarded-For": "192.0.2.2, 203.0.113.9, 127.0.0.1"},
+        ).status_code
+        == 429
+    )
+    assert (
+        c.post(
+            "/v1/heartbeat",
+            json={"deployment_id": str(uuid.uuid4())},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        ).status_code
+        == 200
+    )

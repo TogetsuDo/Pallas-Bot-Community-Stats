@@ -13,6 +13,8 @@ services:
       - ./data:/app/data
     environment:
       TZ: Asia/Shanghai
+      # Public community site no longer offers submissions. Preserve data on disk.
+      GALLERY_ENABLED: "${GALLERY_ENABLED:-false}"
     # 联邦 bootstrap + 协调 Redis：在 config/stats.toml [env] 配置 BOOTSTRAP_ENABLED、FEDERATE_COORD_REDIS_URL 等；
     # 启用 compose profile redis 时示例：FEDERATE_COORD_REDIS_URL=redis://redis:6379/2
     healthcheck:

@@ -152,23 +152,27 @@ class StatsStore:
                 )
             conn.commit()
 
-    def aggregate_federation_monitor(self, *, online_ttl_sec: int) -> dict[str, int]:
+    def aggregate_federation_monitor(self, *, online_ttl_sec: int, federate_id: str | None = None) -> dict[str, int]:
         cutoff = int(time.time()) - online_ttl_sec
         recent_cutoff = int(time.time()) - 86400
         with self._lock, self._connect() as conn:
-            total_row = conn.execute("SELECT COUNT(*) AS c FROM federation_bootstrap").fetchone()
+            total_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM federation_bootstrap WHERE (? IS NULL OR federate_id = ?)",
+                (federate_id, federate_id),
+            ).fetchone()
             recent_row = conn.execute(
-                "SELECT COUNT(*) AS c FROM federation_bootstrap WHERE last_bootstrap_unix >= ?",
-                (recent_cutoff,),
+                "SELECT COUNT(*) AS c FROM federation_bootstrap WHERE last_bootstrap_unix >= ? "
+                "AND (? IS NULL OR federate_id = ?)",
+                (recent_cutoff, federate_id, federate_id),
             ).fetchone()
             online_row = conn.execute(
                 """
                 SELECT COUNT(*) AS c
                 FROM federation_bootstrap f
                 INNER JOIN deployments d ON d.deployment_id = f.deployment_id
-                WHERE d.last_seen_unix >= ?
+                WHERE d.last_seen_unix >= ? AND (? IS NULL OR f.federate_id = ?)
                 """,
-                (cutoff,),
+                (cutoff, federate_id, federate_id),
             ).fetchone()
         return {
             "members_total": int(total_row["c"] if total_row else 0),

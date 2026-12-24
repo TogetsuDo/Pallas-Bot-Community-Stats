@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     port: int = Field(default=8099, validation_alias="PORT")
     db_path: Path = Field(default=Path("data/stats.db"), validation_alias="DB_PATH")
     heartbeat_token: str = Field(default="", validation_alias="HEARTBEAT_TOKEN")
+    # Loopback and the usual Docker bridge network; narrow to actual proxy addresses in production.
+    trusted_proxy_cidrs: str = Field(
+        default="127.0.0.0/8,::1/128,172.16.0.0/12", validation_alias="STATS_TRUSTED_PROXY_CIDRS"
+    )
     online_ttl_sec: int = Field(default=900, ge=60, le=86400, validation_alias="ONLINE_TTL_SEC")
     max_clock_skew_sec: int = Field(default=300, ge=0, le=3600, validation_alias="MAX_CLOCK_SKEW_SEC")
     # HEARTBEAT_TOKEN 为空时启用：按 IP / deployment_id 限流，供公开自托管写入
@@ -62,7 +66,7 @@ class Settings(BaseSettings):
         default=True,
         validation_alias="FEDERATION_ONBOARDING_PUBLISH_SECRET",
     )
-    gallery_enabled: bool = Field(default=True, validation_alias="GALLERY_ENABLED")
+    gallery_enabled: bool = Field(default=False, validation_alias="GALLERY_ENABLED")
     gallery_media_dir: Path = Field(default=Path("data/gallery"), validation_alias="GALLERY_MEDIA_DIR")
     gallery_per_hour: int = Field(default=30, ge=1, le=1000, validation_alias="GALLERY_PER_HOUR")
     gallery_per_day: int = Field(default=10, ge=1, le=10_000, validation_alias="GALLERY_PER_DAY")

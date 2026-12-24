@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import secrets
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -66,7 +67,7 @@ def _require_bootstrap_auth(
         )
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="missing bearer token")
-    if authorization.removeprefix("Bearer ").strip() != secret:
+    if not secrets.compare_digest(authorization.removeprefix("Bearer ").strip().encode(), secret.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid bearer token")
 
 
@@ -79,7 +80,7 @@ def _require_heartbeat_auth(
         return
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="missing bearer token")
-    if authorization.removeprefix("Bearer ").strip() != token:
+    if not secrets.compare_digest(authorization.removeprefix("Bearer ").strip().encode(), token.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid bearer token")
 
 
@@ -101,6 +102,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Pallas-Bot opt-in 部署与在线统计中心",
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def prevent_credential_response_cache(request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path.rstrip("/")
+        if path in {"/v1/bootstrap", "/v1/federation/onboarding"} or (
+            not cfg.gallery_enabled and path.startswith("/v1/gallery/")
+        ):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Pragma"] = "no-cache"
+        return response
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -206,7 +218,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/stats/corpus", response_model=CorpusStatsResponse)
     async def stats_corpus(settings: Settings = Depends(_app_settings)) -> CorpusStatsResponse:
-        corpus = build_corpus_monitor(settings)
+        corpus = await asyncio.to_thread(build_corpus_monitor, settings)
         if corpus is None:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -220,16 +232,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/monitor/overview", response_model=MonitorOverviewResponse)
     async def monitor_overview(settings: Settings = Depends(_app_settings)) -> MonitorOverviewResponse:
-        dep_raw = store.aggregate_deployment_monitor(online_ttl_sec=settings.online_ttl_sec)
+        dep_raw, corpus, federation = await asyncio.gather(
+            asyncio.to_thread(store.aggregate_deployment_monitor, online_ttl_sec=settings.online_ttl_sec),
+            asyncio.to_thread(build_corpus_monitor, settings),
+            asyncio.to_thread(build_federation_monitor, settings, store),
+        )
         versions = [VersionCount(**row) for row in dep_raw.pop("online_versions", [])]
         deployments = DeploymentMonitorStats(**dep_raw, online_versions=versions)
-        federation = await asyncio.to_thread(build_federation_monitor, settings, store)
         return MonitorOverviewResponse(
             online_ttl_sec=settings.online_ttl_sec,
             as_of=monitor_as_of(),
             corpus_enabled=cfg.corpus_enabled,
             deployments=deployments,
-            corpus=build_corpus_monitor(settings),
+            corpus=corpus,
             federation=federation,
         )
 
@@ -286,7 +301,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="federation onboarding disabled",
             )
-        return build_federation_onboarding(settings, store)
+        return await asyncio.to_thread(build_federation_onboarding, settings, store)
 
     app.include_router(
         build_bootstrap_router(
@@ -360,6 +375,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings=cfg,
             )
         )
+
+    else:
+
+        @app.api_route(
+            "/v1/gallery/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False
+        )
+        async def gallery_disabled(path: str):
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="gallery disabled")
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(_request, exc: HTTPException):

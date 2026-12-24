@@ -24,7 +24,7 @@ CORPUS_PUBLIC_API_BASE = "https://stats.pallasbot.top/v1/corpus"
 CORPUS_DEFAULT_CONTRIBUTE = "true"
 CORPUS_ENROLL_REQUIRES_HEARTBEAT_TOKEN = "false"
 
-# GALLERY_ENABLED = "true"
+# GALLERY_ENABLED = "false"  # 默认关闭公共投稿，保留旧数据；私有部署可显式开启 API
 # GALLERY_MEDIA_DIR = "data/gallery"
 # GALLERY_PER_HOUR = "30"
 # GALLERY_PER_DAY = "10"
@@ -34,6 +34,9 @@ CORPUS_ENROLL_REQUIRES_HEARTBEAT_TOKEN = "false"
 # BAIDU_CENSOR_SECRET_KEY = ""
 # GALLERY_CENSOR_IMAGE = "true"
 # GALLERY_CENSOR_ON_ERROR = "pending"  # pending | reject
+
+# 仅信任实际反代地址；默认兼容 loopback 与常规 Docker bridge，生产建议缩小范围。
+# STATS_TRUSTED_PROXY_CIDRS = "127.0.0.0/8,::1/128,172.16.0.0/12"
 
 # 多实例 + 公开写入：启用 Redis 分布式限流
 # REDIS_URL = "redis://127.0.0.1:6379/1"

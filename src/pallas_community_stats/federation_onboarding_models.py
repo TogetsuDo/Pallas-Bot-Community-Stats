@@ -21,6 +21,7 @@ class FederationPoolStatsPublic(BaseModel):
     members_online: int = 0
     members_recent_24h: int = 0
     coord_active_deployments: int | None = None
+    coord_roster_deployments: int | None = None
 
 
 class FederationOnboardingResponse(BaseModel):

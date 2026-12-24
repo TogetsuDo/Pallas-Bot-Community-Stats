@@ -286,3 +286,28 @@ def test_dockerignore_excludes_local_build_junk_and_keeps_sources() -> None:
         assert dockerignore_excludes(patterns, excluded), f".dockerignore must exclude {excluded}"
     for kept in DOCKERIGNORE_KEEP:
         assert not dockerignore_excludes(patterns, kept), f".dockerignore must not exclude build source {kept}"
+
+
+def test_image_publish_requires_exact_commit_validation() -> None:
+    import yaml
+
+    ci_file = REPO_ROOT / ".github/workflows/ci.yml"
+    image_file = REPO_ROOT / ".github/workflows/docker-image.yml"
+    ci = yaml.safe_load(ci_file.read_text())
+    image = yaml.safe_load(image_file.read_text())
+    validate = image["jobs"]["validate"]
+    publish = image["jobs"]["build-and-push"]
+    assert validate["uses"] == "./.github/workflows/ci.yml"
+    assert publish["needs"] == "validate"
+    assert "refs/heads/main" in publish["if"]
+    steps = "\n".join(step.get("run", "") for step in ci["jobs"]["check"]["steps"])
+    assert all(
+        command in steps
+        for command in (
+            "uv sync --locked",
+            "pytest",
+            "pip-audit",
+            "npm run build",
+            "npm audit --omit=dev",
+        )
+    )

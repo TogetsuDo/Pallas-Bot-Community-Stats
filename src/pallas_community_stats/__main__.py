@@ -11,6 +11,8 @@ def main() -> None:
         host=settings.host,
         port=settings.port,
         log_level="info",
+        # Rate limiting validates the original socket peer and forwarding chain itself.
+        proxy_headers=False,
     )
 
 

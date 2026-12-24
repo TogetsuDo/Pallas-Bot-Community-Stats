@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.staticfiles import StaticFiles
@@ -50,12 +50,11 @@ def register_hub_routes(app) -> None:
 
     @router.get("/admin")
     @router.get("/admin/")
-    async def hub_admin() -> FileResponse:
-        return hub_spa()
-
     @router.get("/submit")
     @router.get("/submit/")
-    async def hub_submit() -> FileResponse:
-        return hub_spa()
+    @router.get("/gallery")
+    @router.get("/gallery/")
+    async def retired_gallery_page() -> RedirectResponse:
+        return RedirectResponse("/", status_code=307, headers={"Cache-Control": "no-store"})
 
     app.include_router(router)

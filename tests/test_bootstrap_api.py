@@ -63,3 +63,13 @@ def test_bootstrap_disabled_returns_503(tmp_path, monkeypatch) -> None:
         },
     )
     assert resp.status_code == 503
+
+
+def test_credential_responses_are_never_shared_cacheable(bootstrap_client: TestClient) -> None:
+    headers = {"Authorization": "Bearer bootstrap-secret", "X-Deployment-Id": str(uuid.uuid4())}
+    for response in (
+        bootstrap_client.get("/v1/bootstrap", headers=headers),
+        bootstrap_client.get("/v1/bootstrap"),
+        bootstrap_client.get("/v1/federation/onboarding"),
+    ):
+        assert response.headers["cache-control"] == "no-store"

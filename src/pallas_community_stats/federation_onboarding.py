@@ -33,23 +33,23 @@ def redis_url_public_display(redis_url: str) -> FederationCoordPublic | None:
     raw = (redis_url or "").strip()
     if not raw:
         return None
-    parsed = urlparse(raw)
-    if parsed.scheme not in ("redis", "rediss"):
-        return FederationCoordPublic(redis_url_display=raw)
-    host = parsed.hostname or ""
-    port = parsed.port
-    if parsed.scheme == "rediss" and port is None:
-        port = 6380
-    if parsed.scheme == "redis" and port is None:
-        port = 6379
-    path = (parsed.path or "").strip("/")
-    db: int | None = None
-    if path.isdigit():
-        db = int(path)
-    netloc = host
-    if port is not None:
-        netloc = f"{host}:{port}" if host else str(port)
-    display = urlunparse((parsed.scheme, netloc, parsed.path or "", "", "", ""))
+    try:
+        parsed = urlparse(raw)
+        if parsed.scheme not in ("redis", "rediss") or not parsed.hostname:
+            return None
+        host = parsed.hostname
+        port = parsed.port if parsed.port is not None else 6379
+        if not 1 <= port <= 65535:
+            return None
+        path = (parsed.path or "").strip("/")
+        if path and (not path.isascii() or not path.isdigit()):
+            return None
+        db = int(path) if path else None
+    except ValueError:
+        return None
+    netloc = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+    # Never reuse arbitrary URL content, userinfo, query parameters or fragments.
+    display = urlunparse((parsed.scheme, netloc, f"/{db}" if db is not None else "", "", "", ""))
     return FederationCoordPublic(
         redis_url_display=display,
         host=host,
@@ -81,8 +81,8 @@ def build_federation_onboarding(settings: Settings, store: StatsStore | None = N
             order=2,
             title="新版本可自动入池",
             detail=(
-                "较新版本 Bot：密钥可留空，启动时会从本中心自动写入入池密钥，"
-                "并拉取协同池编号与去重服务器地址。旧版本仍可把本页「入池密钥」粘贴到「实例密钥」后保存。"
+                "中心允许公开入池口令时，较新版本 Bot 可在启动时自动写入，"
+                "并拉取协同池编号与去重服务器地址。私有池不公开密钥时，请由维护者提供并填入「实例密钥」。"
             ),
         ),
         FederationOnboardingStep(
@@ -107,11 +107,11 @@ def build_federation_onboarding(settings: Settings, store: StatsStore | None = N
 
     summary = (
         "加入同一社区联邦池后，多套自托管牛牛不会对同一条群消息各回复一遍。"
-        "较新版本可自动写入入池密钥并领取去重地址；牛牛直连去重服务，聊天内容不经中心转发。"
+        "公开池可自动领取入池配置；私有池需要实例密钥。牛牛直连去重服务，聊天内容不经中心转发。"
     )
     secret_hint = (
-        "这是加入联邦池的口令。新版本一般会自动写入，也可手动复制到「多机协同 → 实例密钥」。"
-        "请勿发到公开群或提交到 git。与共享语料口令、统计心跳无关。"
+        "这是共享池的入池口令。公开入池开启时，新版本可自动填写；私有池应通过维护者安全获取。"
+        "它与共享语料口令、统计心跳无关，不应把公开池口令视为私有身份凭据。"
     )
 
     coord_hint = (
@@ -136,6 +136,7 @@ def build_federation_onboarding(settings: Settings, store: StatsStore | None = N
                 members_online=monitor.members_online,
                 members_recent_24h=monitor.members_recent_24h,
                 coord_active_deployments=monitor.coord_active_deployments,
+                coord_roster_deployments=monitor.coord_roster_deployments,
             )
 
     return FederationOnboardingResponse(

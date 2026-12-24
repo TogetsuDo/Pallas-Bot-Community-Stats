@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 
@@ -69,7 +70,8 @@ def build_bootstrap_router(
             )
         expires_at = int(time.time()) + max(300, settings.bootstrap_ttl_sec)
         if federate_id:
-            store.record_federation_bootstrap(
+            await asyncio.to_thread(
+                store.record_federation_bootstrap,
                 deployment_id=deployment_id,
                 federate_id=federate_id,
                 seen_unix=int(time.time()),

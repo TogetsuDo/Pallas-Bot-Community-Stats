@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -122,3 +123,46 @@ def test_gallery_public_post_image(tmp_path: Path) -> None:
     post = listed.json()["posts"][0]
     assert post["text"] == ""
     assert post["image_url"]
+
+
+def test_gallery_disabled_by_default_preserves_history(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    db = tmp_path / "archive.db"
+    media = tmp_path / "gallery"
+    enable = TestClient(create_app(Settings(db_path=db, gallery_media_dir=media, gallery_enabled=True)))
+    dep = str(uuid.uuid4())
+    created = enable.post("/v1/gallery/posts", data={"deployment_id": dep, "text": "历史记录"})
+    assert created.status_code == 200
+    post_id = created.json()["id"]
+
+    settings = Settings(db_path=db, gallery_media_dir=media)
+    assert settings.gallery_enabled is False
+    disabled = TestClient(create_app(settings))
+    for method, url in (
+        ("GET", "/v1/gallery/posts"),
+        ("POST", "/v1/gallery/public/posts"),
+        ("GET", f"/v1/gallery/images/{post_id}"),
+        ("DELETE", f"/v1/gallery/posts/{post_id}"),
+        ("GET", "/v1/gallery/admin/posts"),
+    ):
+        assert disabled.request(method, url).status_code == 503
+    assert disabled.get("/health").status_code == 200
+
+    reopened = TestClient(create_app(Settings(db_path=db, gallery_media_dir=media, gallery_enabled=True)))
+    assert reopened.get("/v1/gallery/posts").json()["posts"][0]["id"] == post_id
+
+
+def test_retired_gallery_browser_routes_redirect_home(tmp_path: Path, monkeypatch) -> None:
+    from pallas_community_stats import hub_routes
+
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<html>社区首页</html>")
+    monkeypatch.setattr(hub_routes, "hub_static_dir", lambda: static)
+    monkeypatch.chdir(tmp_path)
+    client = TestClient(create_app(Settings(db_path=tmp_path / "stats.db")), follow_redirects=False)
+    for path in ("/submit", "/gallery", "/admin", "/submit/", "/gallery/", "/admin/"):
+        response = client.get(path)
+        assert response.status_code == 307
+        assert response.headers["location"] == "/"
+    assert client.get("/").status_code == 200
