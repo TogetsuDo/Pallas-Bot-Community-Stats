@@ -8,6 +8,8 @@ Pallas-Bot 实现：
 
 ## 启用方式
 
+携带热词快照时，传实际采样秒数 `as_of`。网络失败可原样重试；HTTP 200 且 `snapshot_accepted=false` 时下轮重新采样。旧中心未返回该字段时兼容按心跳成功处理。
+
 - Bot 当前配置键 `PALLAS_COMMUNITY_STATS_ENABLED` 默认开启；也可在 WebUI 在线统计插件页调整。
 - WebUI：**插件 → 在线统计（pb_stats）**；数据汇总在 **数据 → 统计与语料**。
 - `endpoint` 默认 `https://stats.pallasbot.top/v1/heartbeat`。

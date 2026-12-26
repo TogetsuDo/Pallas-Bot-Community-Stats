@@ -59,6 +59,7 @@ def test_shields_badges(client: TestClient) -> None:
 
 
 def test_stats_aggregates(client: TestClient) -> None:
+    assert client.get("/v1/stats").json()["deployments_total"] == 0
     dep_a = str(uuid.uuid4())
     dep_b = str(uuid.uuid4())
     headers = {"Authorization": "Bearer secret-token"}

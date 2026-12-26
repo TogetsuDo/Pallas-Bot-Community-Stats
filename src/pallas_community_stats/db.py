@@ -34,6 +34,7 @@ class StatsStore:
     def __init__(self, db_path: Path) -> None:
         self._db_path = db_path
         self._lock = Lock()
+        self._stats_cache: tuple[int, StatsSnapshot] | None = None
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 
@@ -114,6 +115,7 @@ class StatsStore:
                 ),
             )
             conn.commit()
+            self._stats_cache = None
 
     def record_federation_bootstrap(
         self,
@@ -229,7 +231,15 @@ class StatsStore:
 
     def aggregate_stats(self, *, online_ttl_sec: int) -> StatsSnapshot:
         cutoff = int(time.time()) - online_ttl_sec
-        with self._lock, self._connect() as conn:
+        with self._lock:
+            if self._stats_cache and self._stats_cache[0] == cutoff:
+                return self._stats_cache[1]
+            snapshot = self.read_stats(cutoff)
+            self._stats_cache = cutoff, snapshot
+            return snapshot
+
+    def read_stats(self, cutoff: int) -> StatsSnapshot:
+        with self._connect() as conn:
             total_row = conn.execute("SELECT COUNT(*) AS c FROM deployments").fetchone()
             online_row = conn.execute(
                 """
