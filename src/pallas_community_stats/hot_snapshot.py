@@ -98,6 +98,13 @@ def _query_candidates(conn: sqlite3.Connection, *, as_of_unix: int) -> dict[str,
     ranked_candidates: dict[str, list[sqlite3.Row]] = {period: [] for period in ("pool", *periods)}
     for row in rows:
         ranked_candidates[str(row["period"])].append(row)
+    return with_answers(conn, ranked_candidates, as_of_unix)
+
+
+def with_answers(
+    conn: sqlite3.Connection, ranked_candidates: dict[str, list[sqlite3.Row]], as_of_unix: int
+) -> dict[str, list[dict[str, Any]]]:
+    periods = {period: as_of_unix - seconds for period, seconds in HOT_CORPUS_PERIOD_SEC.items()}
 
     candidates: dict[str, list[dict[str, Any]]] = {}
     for period, candidate_rows in ranked_candidates.items():

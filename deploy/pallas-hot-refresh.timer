@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule incremental community corpus ranking refresh
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=30min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

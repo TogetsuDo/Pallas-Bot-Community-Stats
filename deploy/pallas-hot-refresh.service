@@ -1,0 +1,16 @@
+[Unit]
+Description=Refresh community corpus hot rankings
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/pallas-hot-refresh.env
+ExecStart=/usr/bin/docker run --rm --pull never --name pallas-hot-refresh \
+    --network none --cpus=1 --memory=640m --memory-swap=896m \
+    --env SQLITE_TMPDIR=/app/data --env DB_PATH=/app/data/stats.db \
+    --volume ${STATS_DIR}/data:/app/data --volume ${STATS_DIR}/config/stats.toml:/app/config/stats.toml:ro \
+    --entrypoint python ${STATS_IMAGE} -m pallas_community_stats.hot_refresh
+TimeoutStartSec=2h
+TimeoutStopSec=45s
+KillSignal=SIGTERM

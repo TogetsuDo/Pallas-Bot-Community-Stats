@@ -41,6 +41,66 @@ def make_snapshot(as_of: int, score: int = 7) -> dict:
     }
 
 
+def test_background_refresh_matches_sql_through_changes_and_expiry(tmp_path, monkeypatch):
+    from pallas_community_stats import hot_refresh
+
+    db = tmp_path / "stats.db"
+    store = CorpusStore(db)
+    now = int(time.time())
+    output = tmp_path / HOT_SNAPSHOT_FILENAME
+
+    def check(at):
+        hot_refresh.refresh(db, as_of=at)
+        assert read_hot_snapshot(output, now_unix=at) == build_hot_snapshot_from_database(db, as_of_unix=at)
+
+    with store._connect() as conn:
+        for i in range(400):
+            key = f"k{i}"
+            conn.execute("INSERT INTO corpus_contexts(keywords_hash,keywords,time) VALUES (?,?,?)", (key, key, now))
+            conn.execute("INSERT INTO corpus_answers VALUES (?, 'a',0,2,?,'[]')", (key, now - i))
+    store.insert_context(keywords="更新", context_time=now, answers=[{"keywords": "答", "time": now, "count": 23}])
+    check(now)
+    store.insert_context(keywords="更新", context_time=now, answers=[{"keywords": "答", "time": now, "count": 3}])
+    with store._connect() as conn:
+        conn.execute("DELETE FROM corpus_answers WHERE keywords_hash='k2'")
+        conn.execute("UPDATE corpus_answers SET group_id=7 WHERE keywords_hash='k3'")
+    check(now + 86400)
+    check(now + 86401)
+    check(now + 604801)
+    check(now + 2592001)
+    previous = output.read_bytes()
+    monkeypatch.setattr(hot_refresh, "write_hot_snapshot", lambda *_: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError):
+        hot_refresh.refresh(db, as_of=now + 2592002)
+    assert output.read_bytes() == previous
+
+
+def test_dirty_ack_preserves_concurrent_changes(tmp_path, monkeypatch):
+    from pallas_community_stats import hot_refresh
+
+    db = tmp_path / "race.db"
+    store = CorpusStore(db)
+    now = int(time.time())
+
+    def contribute(n):
+        store.insert_context(keywords="词", context_time=now, answers=[{"keywords": "答", "time": now, "count": n}])
+
+    hot_refresh.refresh(db, as_of=now)
+    contribute(1)
+    update = hot_refresh.update_scores
+
+    def race(*args):
+        update(*args)
+        contribute(7)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hot_refresh, "update_scores", race)
+        hot_refresh.refresh(db, as_of=now)
+    monkeypatch.setattr(hot_refresh, "seed_scores", lambda *_: pytest.fail("unexpected full scan"))
+    hot_refresh.refresh(db, as_of=now)
+    assert read_hot_snapshot(tmp_path / HOT_SNAPSHOT_FILENAME)["pool"][0]["score"] == 7
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch) -> TestClient:
     monkeypatch.chdir(tmp_path)

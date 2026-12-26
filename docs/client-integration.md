@@ -8,6 +8,8 @@ Pallas-Bot 实现：
 
 ## 启用方式
 
+`/v1/corpus/hot` 的 `pool`、`recent` 继续按响应中的 `as_of` 展示榜单。中心可用独立任务自动刷新；任务失败时仍返回最近一次有效榜单，缺失或损坏时遵守 `Retry-After`。客户端无需改变请求。
+
 携带热词快照时，传实际采样秒数 `as_of`。网络失败可原样重试；HTTP 200 且 `snapshot_accepted=false` 时下轮重新采样。旧中心未返回该字段时兼容按心跳成功处理。
 
 - Bot 当前配置键 `PALLAS_COMMUNITY_STATS_ENABLED` 默认开启；也可在 WebUI 在线统计插件页调整。
