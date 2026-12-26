@@ -43,6 +43,7 @@ class HeartbeatBody(BaseModel):
 class HeartbeatResponse(BaseModel):
     ok: bool = True
     server_ts: int
+    snapshot_accepted: bool | None = None
 
 
 class StatsResponse(BaseModel):

@@ -128,9 +128,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post(
         "/v1/heartbeat",
         response_model=HeartbeatResponse,
+        response_model_exclude_none=True,
         dependencies=[Depends(_require_heartbeat_auth)],
     )
-    async def heartbeat(
+    def heartbeat(
         request: Request,
         body: HeartbeatBody,
         settings: Settings = Depends(_app_settings),
@@ -183,20 +184,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         else:
             roster_store.clear_deployment_roster(body.deployment_id)
-        if body.corpus_hot_snapshot and cfg.corpus_enabled:
-            snap = body.corpus_hot_snapshot
-            items_raw = snap.get("items") if isinstance(snap, dict) else None
-            if isinstance(items_raw, list):
-                as_of = int(snap.get("as_of") or server_ts) if isinstance(snap, dict) else server_ts
-                corpus_store.upsert_hot_snapshot(
-                    deployment_id=body.deployment_id,
-                    as_of_unix=as_of,
-                    items=[item for item in items_raw if isinstance(item, dict)],
-                )
-        return HeartbeatResponse(server_ts=server_ts)
+        snap = body.corpus_hot_snapshot
+        accepted = None
+        if snap is not None:
+            accepted = False
+            items = snap.get("items")
+            if cfg.corpus_enabled and isinstance(items, list) and all(isinstance(row, dict) for row in items):
+                try:
+                    accepted = corpus_store.upsert_hot_snapshot(
+                        deployment_id=body.deployment_id, as_of_unix=int(snap.get("as_of", server_ts)), items=items
+                    )
+                except (ValueError, TypeError, OverflowError):
+                    accepted = False
+        return HeartbeatResponse(server_ts=server_ts, snapshot_accepted=accepted)
 
     @app.get("/v1/stats", response_model=StatsResponse)
-    async def stats(settings: Settings = Depends(_app_settings)) -> StatsResponse:
+    def stats(settings: Settings = Depends(_app_settings)) -> StatsResponse:
         snap = store.aggregate_stats(online_ttl_sec=settings.online_ttl_sec)
         as_of = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         corpus_stats: dict[str, int] | None = None
@@ -262,17 +265,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get("/v1/badges/deployments-online", include_in_schema=True)
-    async def badge_deployments_online(settings: Settings = Depends(_app_settings)) -> JSONResponse:
+    def badge_deployments_online(settings: Settings = Depends(_app_settings)) -> JSONResponse:
         snap = store.aggregate_stats(online_ttl_sec=settings.online_ttl_sec)
         return _badge_response("社区部署", f"{snap.deployments_online} 套在线")
 
     @app.get("/v1/badges/bots-online", include_in_schema=True)
-    async def badge_bots_online(settings: Settings = Depends(_app_settings)) -> JSONResponse:
+    def badge_bots_online(settings: Settings = Depends(_app_settings)) -> JSONResponse:
         snap = store.aggregate_stats(online_ttl_sec=settings.online_ttl_sec)
         return _badge_response("在线牛", str(snap.bots_online_sum))
 
     @app.get("/v1/roster/bubble", response_model=RosterBubbleResponse)
-    async def roster_bubble(
+    def roster_bubble(
         response: Response,
         settings: Settings = Depends(_app_settings),
     ) -> RosterBubbleResponse:
@@ -330,7 +333,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ) -> CorpusHotResponse | JSONResponse:
             window_sec = 0 if mode == "pool" else 86400 if mode == "fleet" else int(HOT_CORPUS_PERIOD_SEC[period])
             if mode == "fleet":
-                rows = corpus_store.aggregate_hot_keywords(mode=mode, period=period, limit=limit)
+                rows = await asyncio.to_thread(
+                    corpus_store.aggregate_hot_keywords, mode=mode, period=period, limit=limit
+                )
                 as_of = monitor_as_of()
             else:
                 try:

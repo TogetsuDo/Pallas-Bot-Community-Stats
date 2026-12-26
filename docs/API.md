@@ -6,6 +6,8 @@
 
 ## 术语
 
+公开统计与徽章在同一进程内共用同一截止秒的部署计数，心跳写入后立即失效。
+
 | 术语 | 含义 |
 | --- | --- |
 | **部署（deployment）** | 一户自托管 Pallas 安装，用 `deployment_id`（UUID v4）唯一标识 |
@@ -58,6 +60,8 @@
 | `roster_show_profile` | bool | 否 | 是否在公开 API 露出头像与昵称；默认 true |
 | `roster` | array | 否 | opt-in 名册，最多 256 条；见下表 |
 | `corpus_hot_snapshot` | object | 否 | 可选本机热词快照（供 `GET /v1/corpus/hot?mode=fleet`） |
+
+携带 `corpus_hot_snapshot` 时响应增加 `snapshot_accepted`。按部署只接受最近 24 小时、最多超前 300 秒的 `as_of`（Unix 秒，省略取服务端时间）。同秒重放返回 true 并保留首次内容；更旧、越界、语料关闭时返回 false，心跳仍独立生效。空 `items` 清空榜单并保留时间。
 
 `roster` 元素：
 

@@ -97,6 +97,10 @@ class CorpusStore:
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corpus_hot_snapshot_as_of ON corpus_hot_snapshot(as_of_unix)")
             conn.execute(
+                "CREATE TABLE IF NOT EXISTS corpus_hot_clock "
+                "(deployment_id TEXT PRIMARY KEY, as_of_unix INTEGER NOT NULL)"
+            )
+            conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS corpus_deployment_usage (
                     deployment_id TEXT PRIMARY KEY,
@@ -632,13 +636,25 @@ class CorpusStore:
         deployment_id: str,
         as_of_unix: int,
         items: list[dict[str, object]],
-    ) -> None:
+    ) -> bool:
         dep = (deployment_id or "").strip().lower()
-        if not dep:
-            return
         now = int(time.time())
-        as_of = int(as_of_unix) if as_of_unix > 0 else now
+        if not dep or not now - 86400 <= as_of_unix <= now + 300:
+            return False
         with self._lock, self._connect() as conn:
+            # Serialize comparison and replacement across processes. Older databases
+            # have rows without a clock; empty snapshots only have a clock.
+            conn.execute("BEGIN IMMEDIATE")
+            latest = conn.execute(
+                """SELECT MAX(as_of_unix) FROM (
+                    SELECT as_of_unix FROM corpus_hot_clock WHERE deployment_id = ?
+                    UNION ALL SELECT as_of_unix FROM corpus_hot_snapshot WHERE deployment_id = ?
+                ) WHERE as_of_unix <= ?""",
+                (dep, dep, now + 300),
+            ).fetchone()[0]
+            if latest is not None and latest >= as_of_unix:
+                return latest == as_of_unix
+            conn.execute("INSERT OR REPLACE INTO corpus_hot_clock VALUES (?, ?)", (dep, as_of_unix))
             conn.execute("DELETE FROM corpus_hot_snapshot WHERE deployment_id = ?", (dep,))
             for row in items[:40]:
                 label = plain_message_text(str(row.get("keywords") or ""))
@@ -648,13 +664,13 @@ class CorpusStore:
                 score = max(0, int(row.get("score") or 0))
                 conn.execute(
                     """
-                    INSERT INTO corpus_hot_snapshot (
+                    INSERT OR REPLACE INTO corpus_hot_snapshot (
                         deployment_id, keywords_hash, keywords, score, as_of_unix
                     ) VALUES (?, ?, ?, ?, ?)
                     """,
-                    (dep, khash, label, score, as_of),
+                    (dep, khash, label, score, as_of_unix),
                 )
-            conn.commit()
+        return True
 
     def aggregate_hot_keywords_fleet(
         self,
@@ -669,12 +685,12 @@ class CorpusStore:
                 """
                 SELECT keywords_hash, MAX(keywords) AS keywords, SUM(score) AS score
                 FROM corpus_hot_snapshot
-                WHERE as_of_unix >= ?
+                WHERE as_of_unix BETWEEN ? AND ?
                 GROUP BY keywords_hash
                 ORDER BY score DESC, keywords ASC
                 LIMIT ?
                 """,
-                (cutoff, limit),
+                (cutoff, int(time.time()) + 300, limit),
             ).fetchall()
         out: list[dict[str, object]] = []
         for row in rows:
