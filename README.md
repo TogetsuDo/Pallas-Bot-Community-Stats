@@ -96,6 +96,21 @@ curl --fail http://127.0.0.1:8099/health
 
 默认镜像为 [togetsudo/pallas-community-stats](https://hub.docker.com/r/togetsudo/pallas-community-stats)，容器只映射宿主机 `127.0.0.1:8099`。SQLite 和历史投稿图片保存在 `./data/`；备份应覆盖整个数据目录。
 
+### 可选：自动刷新热词榜单
+
+Linux 上可用 `uv run python -m pallas_community_stats.hot_refresh` 单次刷新。首次运行会在业务库安装 `hot_generation`、`hot_dirty` 及回答变更触发器，分批读取历史回答，在同目录创建可重建的 `stats.db.hot.sqlite`。先备份数据库并为索引和临时排序预留空间。后续只重算有变化或滚动窗口到期的词；并发变化可能在下一轮反映。使用本地文件系统，每个库只部署一份任务。
+
+默认 Docker 数据布局可安装定时器。先拉取包含此模块的镜像并将下列路径和镜像名换成实际值：
+
+```sh
+printf 'STATS_DIR=%s\nSTATS_IMAGE=%s\n' "$PWD" 'togetsudo/pallas-community-stats:latest' > /etc/pallas-hot-refresh.env
+install -m 644 deploy/pallas-hot-refresh.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now pallas-hot-refresh.timer
+```
+
+启动后 5 分钟触发，之后每轮结束 30 分钟再运行。用 `journalctl -u pallas-hot-refresh` 查看耗时、更新时间和异常；同一数据目录下执行 `python -m pallas_community_stats.hot_refresh --check`，缺失、损坏或超过两小时返回非零。任务失败保留上一版 JSON。恢复数据库备份时先停止定时器和任务，移走旧的 `.hot.sqlite` 及其日志后重新建榜。永久停用时另需在维护窗口移除 `hot_INSERT_NEW`、`hot_DELETE_OLD`、`hot_UPDATE_NEW`、`hot_UPDATE_OLD` 触发器和上述两张跟踪表，避免继续积累变更。
+
 升级时先备份，再执行：
 
 ```bash

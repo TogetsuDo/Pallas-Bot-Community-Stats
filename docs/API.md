@@ -392,7 +392,7 @@
 
 公开只读：聚合共享池最热触发词及代表回复。无需鉴权；`CORPUS_ENABLED=false` 时路由不可用。
 
-> `mode=pool` / `mode=recent` 从离线快照读取，不查询线上语料库。仅在所有可能写入数据库的服务、任务和脚本都已停止后，对原 SQLite 文件运行 `uv run python scripts/build_corpus_hot_snapshot.py --db /offline/stats.db --as-of-unix <数据库状态对应的真实Unix时间> --output /deploy/data/corpus_hot_rankings.json`。输入以 SQLite `mode=ro` 直接读取，不自动创建数据库副本，也不修改数据库；输出 JSON 原子替换。`--as-of-unix` 必须对应数据库内容的实际时间（建议记录所有写进程停止且最后一次写入完成后的 Unix 秒），不是生成命令的运行时间，不要估算。并发写入时无法保证该时间与读取内容相符，且读取可能失败；若数据库处于 WAL 模式，保留并确保原位置的 `-wal` / `-shm` 等关联文件可读，不要单独移动或删除。将产物放到服务 `DB_PATH` 同目录，文件名固定为 `corpus_hot_rankings.json`。结果不会自动刷新或过期。文件缺失或校验失败时相关模式返回 `503`（`Retry-After: 300`、`Cache-Control: no-store`），`mode=fleet` 不受影响。刷新需在再次停止所有写进程后重新生成；生成失败不会覆盖现有文件。
+> `mode=pool` / `mode=recent` 从离线快照读取，不查询线上语料库。可按 [定时任务说明](../README.md#可选自动刷新热词榜单) 启用独立增量刷新，`as_of` 表示本轮窗口的计算基准，并发写入可能到下一轮显示。未启用时可手工生成：仅在所有可能写入数据库的服务、任务和脚本都已停止后，对原 SQLite 文件运行 `uv run python scripts/build_corpus_hot_snapshot.py --db /offline/stats.db --as-of-unix <数据库状态对应的真实Unix时间> --output /deploy/data/corpus_hot_rankings.json`。输入以 SQLite `mode=ro` 直接读取，不自动创建数据库副本，也不修改数据库；输出 JSON 原子替换。`--as-of-unix` 必须对应数据库内容的实际时间（建议记录所有写进程停止且最后一次写入完成后的 Unix 秒），不是生成命令的运行时间，不要估算。并发写入时无法保证该时间与读取内容相符，且读取可能失败；若数据库处于 WAL 模式，保留并确保原位置的 `-wal` / `-shm` 等关联文件可读，不要单独移动或删除。将产物放到服务 `DB_PATH` 同目录，文件名固定为 `corpus_hot_rankings.json`。未配置任务时结果不会自动刷新或过期。文件缺失或校验失败时相关模式返回 `503`（`Retry-After: 300`、`Cache-Control: no-store`），`mode=fleet` 不受影响。手工全量刷新需在再次停止所有写进程后重新生成；生成失败不会覆盖现有文件。
 
 **Query：**
 
